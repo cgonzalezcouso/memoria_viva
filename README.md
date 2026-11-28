@@ -248,12 +248,13 @@ powershell -ExecutionPolicy Bypass -File tooling/create_release_keystore.ps1
 
 **Cerrado en código reciente:** firma Android + CI de AAB (Play App Signing), deep link de confirmación de email, álbum privado con URLs firmadas, correcciones S1/S2 de usabilidad y protocolo de **ronda 2**.
 
+**Hecho en remoto:** migración de Storage privado (`family-memories` sin lectura anónima) aplicada en el SQL Editor.
+
 **Pendiente operativo (requiere tu sesión en el dashboard):**
 
-1. Pegar y ejecutar `tooling/apply_private_storage.sql` en el [SQL Editor](https://supabase.com/dashboard/project/lstevooxegofrvlurosn/sql/new).
-2. Auth → Confirm email + Redirect URL `io.supabase.memoriaviva://login-callback/`.
-3. Secretos de GitHub Actions del keystore (ver `docs/play-app-signing.md`).
-4. Sesiones de usabilidad ronda 2 (`docs/usability-round-2.md`).
+1. Auth → Confirm email + Redirect URL `io.supabase.memoriaviva://login-callback/`.
+2. Secretos de GitHub Actions del keystore (ver `docs/play-app-signing.md`).
+3. Sesiones de usabilidad ronda 2 (`docs/usability-round-2.md`).
 
 ---
 

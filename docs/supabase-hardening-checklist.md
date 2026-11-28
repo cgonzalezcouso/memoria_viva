@@ -21,10 +21,14 @@ El MCP de esta cuenta no administra el proyecto `memoria_viva` (`lstevooxegofrvl
 
 ## Storage
 
-- Migración `20260530320000_private_family_memories.sql` (copia lista para pegar: `tooling/apply_private_storage.sql`).
-- SQL Editor: https://supabase.com/dashboard/project/lstevooxegofrvlurosn/sql/new
+- [x] Aplicado en producción (SQL Editor): `tooling/apply_private_storage.sql`
 - Efecto: bucket `family-memories` **privado** + SELECT solo con `can_manage_patient`.
-- El CLI/MCP de esta cuenta puede devolver 403; en ese caso hay que ejecutar el SQL a mano con un usuario owner del proyecto.
+- Comprobación opcional en SQL Editor:
+
+```sql
+select id, public from storage.buckets where id = 'family-memories';
+-- public debe ser false
+```
 
 ## Edge Functions / secretos
 
