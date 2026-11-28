@@ -5,9 +5,12 @@
 [![Flutter](https://img.shields.io/badge/Flutter-Dart-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PostgreSQL](https://img.shields.io/badge/DB-PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![Estado](https://img.shields.io/badge/Estado-En%20desarrollo-0f766e)](#estado-del-proyecto)
+[![Security](https://img.shields.io/badge/Security-RLS%20%2B%20App%20Lock-0f766e)](#seguridad-y-privacidad)
+[![Estado](https://img.shields.io/badge/Estado-Portfolio%20activo-334155)](#estado-del-proyecto)
 
-> Proyecto personal de portfolio. Combina producto orientado a accesibilidad con una capa de backend, permisos y seguridad pensada para datos sensibles del día a día (rutinas, medicación y vínculo familiar).
+> Caso de estudio de producto accesible con backend real: roles, vinculación segura, auditoría y datos sensibles del día a día (rutinas, medicación, familia), sin dejar la seguridad solo en la interfaz.
+
+**Autor:** [Cristian González Couso](https://github.com/cgonzalezcouso) · [Portfolio](https://cristian-gonzalez-portfolio.vercel.app/) · [Repositorio](https://github.com/cgonzalezcouso/memoria_viva)
 
 ---
 
@@ -15,13 +18,24 @@
 
 Memoria Viva ayuda a personas con deterioro cognitivo y a su entorno de apoyo a:
 
-- entrenar capacidades cognitivas con ejercicios guiados y una sesión diaria sugerida,
+- entrenar capacidades cognitivas con ejercicios guiados y una **sesión diaria sugerida**,
 - organizar el día (rutina, medicación, citas, hidratación, ánimo, sueño y encargos),
 - compartir progreso, avisos y recuerdos de forma controlada entre **persona** y **cuidador**.
 
-El producto prioriza lectura clara, controles grandes y preferencias de accesibilidad, con modos de pantalla que reducen la carga cognitiva o ocultan datos sensibles en una visita. En paralelo, el backend aplica **control de acceso por roles**, **vinculación segura** y **auditoría** de acciones relevantes.
+El producto prioriza lectura clara, controles grandes y preferencias de accesibilidad. Incluye modos de pantalla que reducen la carga cognitiva o ocultan datos sensibles durante una visita. El backend aplica **control de acceso por roles**, **vinculación segura**, **confirmación de email**, **Storage privado** y **auditoría** de acciones relevantes.
 
-**Autor:** [Cristian González Couso](https://github.com/cgonzalezcouso) · [Portfolio](https://cristian-gonzalez-portfolio.vercel.app/)
+---
+
+## Destacados para revisión técnica
+
+| Área | Enfoque |
+| --- | --- |
+| **Producto** | Dos roles reales (`persona` / `cuidador`), pantalla Hoy adaptable y estimulación con dificultad sugerida |
+| **Accesibilidad** | Contraste, tipografía, TTS, háptica, modos “solo persona” y “visita” |
+| **Seguridad** | RLS en PostgreSQL, códigos de vínculo de un solo uso, PIN/biometría, Edge Functions fail-closed |
+| **Datos familiares** | Álbum en Storage privado con URLs firmadas; chat y cuidados acotados por vínculo |
+| **Calidad** | Reglas de dominio en servicios Dart testeables (sesión, dificultad, avisos, adherencia, rutas de foto) |
+| **Release** | Firma Android con keystore externo al repo; ProGuard/R8 y reglas de backup endurecidas |
 
 ---
 
@@ -50,80 +64,86 @@ El producto prioriza lectura clara, controles grandes y preferencias de accesibi
 ## Funcionalidades
 
 ### Estimulación cognitiva
-- Hub de actividades con **tres niveles de dificultad** (suave, medio, intenso).
-- **Sesión de hoy**: elige una sola actividad (la no practicada o la de peor resultado) para evitar que la persona tenga que decidir.
-- **Dificultad adaptativa**: con las tres últimas sesiones, sugiere bajar de nivel si la media queda por debajo de 45, o subirlo si supera 85. La persona confirma el cambio.
+- Hub con **tres niveles** (suave, medio, intenso).
+- **Sesión de hoy**: propone una sola actividad (no practicada o de peor resultado) para reducir decisiones.
+- **Dificultad adaptativa**: con las tres últimas sesiones sugiere bajar el nivel si la media queda por debajo de 45, o subirlo si supera 85; el cambio requiere confirmación.
 - Ejercicios de memoria, atención, orientación, categorías, secuencias, cálculo, emociones, lenguaje y temas cotidianos (música, familia, naturaleza, cocina, refranes).
-- Registro de sesiones cognitivas, **informe semanal** (visualización, PDF y envío) y **resumen del día en PDF**.
+- Informe semanal (visualización, PDF y correo) y **resumen del día en PDF**.
 
 ### Día a día
-- Pantalla **Hoy** como punto de entrada: sesión, ánimo, hidratación, citas, notas y accesos al resto.
+- Pantalla **Hoy** como hub: sesión, ánimo, hidratación, citas, notas y accesos al resto.
 - **Tres modos de inicio**: completo, solo persona (ayuda, medicación, rutina y sesión) y visita (álbum, sesión y notas, sin medicación).
 - Rutina con **plantillas semanales** que generan las tareas del día.
-- Medicación con recordatorio, **confirmación de toma** (tomada / omitida) e historial.
-- Citas (programada, asistida o aplazada), notas del día, hidratación, estado de ánimo, sueño y lista compartida de encargos.
-- **Avisos** al entorno cuando falta una toma, la rutina va atrasada por la tarde o hay una cita próxima. Cada aviso se deduplica por día.
-- **Adherencia de 7 días**: tomas, rutina y sesiones en un solo historial.
-- **Widget de Android** con la próxima toma pendiente y el contacto de ayuda.
-- **Copia de seguridad** exportable (JSON) de cuidados, citas, notas, álbum, encargos, mensajes, ánimo y sueño.
+- Medicación con recordatorio, confirmación de toma (tomada / omitida) e historial.
+- Citas, notas del día, hidratación, estado de ánimo, sueño y encargos compartidos.
+- **Avisos** al entorno (toma vencida, rutina atrasada, cita próxima), deduplicados por día.
+- **Adherencia de 7 días**, widget de Android (próxima toma + contacto de ayuda) y copia de seguridad JSON exportable.
 
 ### Acompañamiento familiar
-- **Álbum de recuerdos** (foto, nombre y relato) en Supabase Storage, con lectura pública del archivo y escritura solo de persona o cuidadores vinculados.
-- **Chat familiar** de mensajes cortos (máximo 400 caracteres) entre la persona y quienes están vinculados.
-- **Botón de ayuda**: contactos con llamada directa; uno puede marcarse como principal.
-- Personalización de cuidados desde el perfil de cuidador vinculado.
-- Notificaciones locales y almacenamiento local cuando no hay sesión remota.
+- **Álbum de recuerdos** (foto, nombre y relato) en Supabase Storage **privado**, con URLs firmadas para persona o cuidadores vinculados.
+- **Chat familiar** de mensajes cortos (máximo 400 caracteres).
+- **Botón de ayuda** con contactos y llamada directa; uno puede ser el principal.
+- Personalización de cuidados desde el cuidador vinculado y panel de seguimiento.
 
 ### Roles persona / cuidador
-- Registro e inicio de sesión con roles diferenciados.
-- Vinculación segura mediante **código temporal de un solo uso** (no se comparte el UUID del perfil).
-- Máximo de **3 cuidadores** por persona, con posibilidad de **revocar vínculos** desde ambas partes.
-- Panel del cuidador para seguir progreso, rutinas e informes de la persona activa.
+- Registro e inicio de sesión con roles diferenciados y **confirmación de email** (sin sesión hasta activar la cuenta; reenvío desde login/registro).
+- Vinculación con **código temporal de un solo uso** (no se comparte el UUID).
+- Máximo de **3 cuidadores** por persona; revocación desde ambas partes.
 
 ### Accesibilidad
 - Alto contraste, tamaño de texto, negrita, reducción de movimiento.
 - Lectura en voz alta (TTS), alertas visuales, feedback háptico y notificaciones silenciosas.
 - UI orientada a botones grandes y jerarquía visual clara.
 
-### Seguridad y privacidad (implementado)
+### Investigación de usabilidad
+- Protocolo para sesiones con usuarios reales: [`docs/usability-protocol.md`](docs/usability-protocol.md).
+- Pantalla **Notas de usabilidad** (Perfil) para registrar tarea, resultado, severidad S1–S3 y exportar observaciones.
+
+---
+
+## Seguridad y privacidad
+
 | Capacidad | Detalle |
 | --- | --- |
-| **Row Level Security (RLS)** | Políticas en PostgreSQL/Supabase para perfiles, vínculos, sesiones, rutinas, medicación e informes |
-| **Vinculación segura** | Códigos de 8 caracteres, caducidad corta (30 min), un solo uso; se invalidan al generar otro o al cerrar sesión |
-| **Autorización de informes** | Edge Function que solo envía correo si el usuario es la persona o un cuidador vinculado |
-| **Rate limiting** | Límite de envíos de informe por usuario y hora |
-| **Gestión de vínculos** | Alta/baja de cuidadores con reglas en base de datos |
-| **Auditoría** | Registro de eventos: vínculo creado/eliminado, código generado, códigos invalidados, informe enviado |
-| **Bloqueo de app** | PIN (4–6 dígitos) + biometría opcional; umbral al salir / 1 min / 5 min |
-| **Almacenamiento seguro** | Hash del PIN en `flutter_secure_storage`; sin enviar el PIN al backend |
-| **Higiene de dispositivo** | Backup Android deshabilitado + reglas de extracción; minify/shrink en release |
-| **Edge Functions** | Cron con secreto obligatorio (fail-closed); CORS sin comodín `*`; escape HTML en emails |
-| **Portapapeles** | El código de vinculación se borra del clipboard tras 60 segundos |
-| **Datos del día a día** | Hidratación, ánimo, sueño, encargos, chat, citas y tomas con RLS vía `can_manage_patient` (la persona o un cuidador vinculado) |
-| **Contraseñas** | Registro con mínimo de 8 caracteres; sin logs de autenticación en cliente |
+| **Row Level Security (RLS)** | Políticas en PostgreSQL para perfiles, vínculos, sesiones, rutinas, medicación, cuidados e informes |
+| **Autorización centralizada** | `can_manage_patient`: solo la persona o un cuidador con vínculo activo |
+| **Vinculación segura** | Códigos de 8 caracteres, 30 min, un solo uso; se invalidan al generar otro o al cerrar sesión |
+| **Confirmación de email** | Registro sin sesión hasta confirmar; reenvío OTP desde la app |
+| **Autorización de informes** | Edge Function: solo persona o cuidador vinculado; rate limit por usuario/hora |
+| **Auditoría** | Eventos de vínculo, código e informe enviado |
+| **Bloqueo de app** | PIN (4–6 dígitos) + biometría; umbral al salir / 1 min / 5 min |
+| **Almacenamiento seguro** | Hash del PIN en `flutter_secure_storage`; el PIN no viaja al backend |
+| **Álbum privado** | Bucket sin lectura anónima; URLs firmadas de corta duración |
+| **Edge Functions** | Cron fail-closed con secreto; CORS restringido; escape HTML en emails |
+| **Higiene de dispositivo** | Backup Android restringido; minify/shrink en release |
+| **Firma de release** | Keystore fuera del repositorio (`tooling/create_release_keystore.ps1`) |
+| **Portapapeles** | El código de vinculación se borra a los 60 segundos |
+
+Checklist operativo de Auth/Storage/Advisors: [`docs/supabase-hardening-checklist.md`](docs/supabase-hardening-checklist.md).
 
 ---
 
 ## Qué demuestra el proyecto
 
-Pensado para quien revise el código o el caso de estudio: cada bloque responde a un problema de producto o de datos sensibles, con la regla de acceso en servidor y no solo en la interfaz.
+Cada bloque responde a un problema de producto o de datos sensibles, con la regla de acceso en servidor y no solo en la UI.
 
-### Reducir decisiones y datos expuestos
-La pantalla de inicio no muestra el mismo menú a todo el mundo. El modo **solo persona** deja lo imprescindible del día; el modo **visita** oculta medicación. La sesión cognitiva propone una actividad y explica por qué, y la dificultad adaptativa es una sugerencia que hay que aceptar.
+### Menos decisiones, menos datos a la vista
+La pantalla de inicio no muestra el mismo menú a todo el mundo. El modo **solo persona** deja lo imprescindible; el modo **visita** oculta medicación. La sesión cognitiva propone una actividad con motivo, y la dificultad adaptativa es una sugerencia que hay que aceptar.
 
 ### Cuidado compartido con límite de acceso
-Persona y cuidador comparten rutina, tomas, citas, notas, encargos, ánimo, sueño, chat y álbum. La función `can_manage_patient` concentra la regla: el usuario autenticado es la persona o tiene un vínculo activo. Las fotos del álbum viven en un bucket con límite de tamaño y tipos MIME; subir, actualizar o borrar exige esa misma regla sobre la carpeta del paciente.
+Persona y cuidador comparten rutina, tomas, citas, notas, encargos, ánimo, sueño, chat y álbum bajo la misma regla de vínculo. Las fotos viven en un bucket privado con límite de tamaño y tipos MIME; leer, subir o borrar exige `can_manage_patient` sobre la carpeta del paciente.
 
 ### Seguridad operativa, no solo de esquema
-Además de RLS, el flujo de vinculación no expone el UUID: código corto, caducidad de 30 minutos, un solo uso e invalidación al generar otro o al cerrar sesión. Los informes salen por Edge Function solo si quien llama es la persona o un cuidador vinculado, con límite de envíos por hora. El cron semanal no arranca sin secreto. El PIN de bloqueo se guarda hasheado en el almacén seguro del dispositivo y no viaja al backend. Los eventos de vínculo, código e informe quedan en una tabla de auditoría.
+Además de RLS: códigos de vínculo sin UUID, informes autorizados en Edge Function, cron cerrado sin secreto, PIN solo en dispositivo, confirmación de email y auditoría de eventos sensibles. La firma de release y los secretos de Auth/Storage quedan fuera de Git.
 
 ### Lógica de dominio testeada
-Las reglas que deciden el comportamiento diario están en servicios puros, con pruebas:
+Servicios puros con pruebas unitarias:
 
 - planificación de la sesión del día,
-- sugerencia de dificultad a partir de las últimas sesiones,
-- generación de avisos (toma vencida, rutina incompleta, cita próxima) y su clave de deduplicación,
-- agregación del historial de adherencia.
+- sugerencia de dificultad,
+- avisos (toma, rutina, cita) y deduplicación,
+- agregación de adherencia,
+- resolución de rutas/URLs del álbum familiar.
 
 ---
 
@@ -134,26 +154,26 @@ Las reglas que deciden el comportamiento diario están en servicios puros, con p
 │  Flutter (Android / iOS)    │
 │  Riverpod · GoRouter · UI   │
 └──────────────┬──────────────┘
-               │ Auth + PostgREST + Functions
+               │ Auth + PostgREST + Storage + Functions
 ┌──────────────▼──────────────┐
 │  Supabase                    │
-│  Auth · PostgreSQL + RLS     │
-│  Storage (álbum familiar)    │
+│  Auth (email confirm)        │
+│  PostgreSQL + RLS            │
+│  Storage privado (álbum)     │
 │  Edge Functions (Deno)       │
 │  Secrets (CRON, Resend…)     │
 └──────────────────────────────┘
 ```
 
 **Decisiones relevantes:**
-- **Cliente Flutter** con estado vía Riverpod y navegación con GoRouter.
-- **Backend BaaS (Supabase)** para auth, datos y funciones serverless, con la seguridad real en **RLS y RPCs `SECURITY DEFINER`**, no solo en la UI.
-- **Dos roles de producto** (`persona` / `cuidador`) modelados en PostgreSQL, con triggers que evitan escalada de privilegios por cambio de rol.
-- **Edge Functions** para envío de informes y cron semanal, separando lógica sensible del cliente.
-- **Reglas de dominio en Dart** (sesión del día, dificultad, avisos, adherencia) separadas de la UI para poder probarlas sin dispositivo.
-- **Modo local / invitado** para usar la app sin backend configurado, con sincronización cuando hay sesión.
-- **Widget nativo de Android** alimentado desde Flutter, limitado a la próxima toma y al contacto de ayuda.
+- Cliente Flutter con Riverpod y GoRouter.
+- Seguridad en **RLS y RPCs `SECURITY DEFINER`**, no solo en la UI.
+- Roles `persona` / `cuidador` en PostgreSQL, con protección frente a escalada de rol.
+- Edge Functions para correo e informes; Storage privado con URLs firmadas.
+- Reglas de dominio en Dart separadas de la UI para probar sin dispositivo.
+- Modo local / invitado sin backend; widget Android limitado a toma pendiente y ayuda.
 
-Migraciones versionadas en `supabase/migrations/`. Funciones en `supabase/functions/`.
+Migraciones en `supabase/migrations/`. Functions en `supabase/functions/`.
 
 ---
 
@@ -163,12 +183,12 @@ Migraciones versionadas en `supabase/migrations/`. Funciones en `supabase/functi
 | --- | --- |
 | App | Flutter, Dart, Riverpod, GoRouter |
 | Accesibilidad / dispositivo | `flutter_tts`, notificaciones locales, `local_auth`, `flutter_secure_storage`, `home_widget` |
-| Informes | PDF semanal y resumen del día (`pdf` / `printing`) + envío por Edge Function |
-| Copia de seguridad | Exportación JSON compartible (`share_plus`) |
-| Archivos | Supabase Storage (álbum familiar, políticas por vínculo) |
+| Informes | PDF semanal y del día (`pdf` / `printing`) + Edge Function |
+| Copia de seguridad / usabilidad | Exportación compartible (`share_plus`) |
+| Archivos | Supabase Storage privado + URLs firmadas |
 | Backend | Supabase Auth, PostgreSQL, Row Level Security |
-| Serverless | Supabase Edge Functions (Deno/TypeScript) |
-| Email | Resend (vía secretos del proyecto) |
+| Serverless | Supabase Edge Functions (Deno / TypeScript) |
+| Email | Resend (secretos del proyecto) |
 
 ---
 
@@ -181,42 +201,51 @@ lib/
   features/         # Auth, Hoy, estimulación, asistencia, ajustes
   shared/           # Widgets y utilidades compartidas
 supabase/
-  migrations/       # Esquema, RLS, RPCs, día a día y auditoría
+  migrations/       # Esquema, RLS, RPCs, día a día, Storage, auditoría
   functions/        # send-weekly-report, cron-weekly-reports
-android/ ios/ web/  # Proyectos nativos (widget Android incluido)
-test/               # Planner, dificultad, avisos y adherencia
-docs/screenshots/   # Capturas para documentación
+android/ ios/ web/  # Nativos (widget Android + firma release)
+test/               # Dominio: sesión, dificultad, avisos, fotos, adherencia
+docs/               # Capturas, protocolo de usabilidad, checklist Supabase
+tooling/            # Generación del keystore de release
 ```
 
 ---
 
 ## Cómo ejecutar (desarrollo)
 
-Requisitos: Flutter SDK, cuenta Supabase (opcional para modo local).
+Requisitos: Flutter SDK. Supabase es opcional (hay modo local).
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-Para conectar un proyecto Supabase en local, usa `supabase.local.json` (plantilla en `supabase.local.json.example`) o `--dart-define` / la pantalla de configuración de la app.
-
-Las migraciones SQL se aplican con el CLI de Supabase o el SQL Editor del dashboard. Las Edge Functions se despliegan con:
+Conexión remota: `supabase.local.json` (plantilla `supabase.local.json.example`), `--dart-define` o la pantalla de configuración de la app.
 
 ```bash
 supabase functions deploy send-weekly-report
 supabase functions deploy cron-weekly-reports
 ```
 
-> No subas service role keys ni secretos al repositorio. La clave `anon` es pública por diseño; la protección depende de RLS y de las Functions.
+Firma de release Android (opcional, fuera de Git):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tooling/create_release_keystore.ps1
+```
+
+> No subas service role keys, `key.properties` ni el `.jks`. La clave `anon` es pública por diseño; la protección depende de RLS, Storage y Functions.
 
 ---
 
 ## Estado del proyecto
 
-**En desarrollo activo.** Las capturas y este README documentan capacidades implementadas en código; el producto no se presenta como solución clínica certificada ni como app publicada en stores.
+**Portfolio en desarrollo activo.** Documenta capacidades implementadas en código. No es una solución clínica certificada ni una app publicada en stores.
 
-**Próximos focos posibles:** keystore de release definitivo, confirmación de email en Auth, pruebas de usabilidad con usuarios reales y endurecimientos adicionales según el plan de Supabase.
+**Cerrado en código reciente:** firma Android preparada para release, flujo de confirmación de email, protocolo y pantalla de usabilidad, álbum privado con URLs firmadas y checklist de endurecimiento Supabase.
+
+**Pendiente operativo en el proyecto remoto:** activar Confirm email (+ protección de contraseñas filtradas según plan) y aplicar la migración de Storage privado en el SQL Editor si aún no está en producción.
+
+**Siguientes mejoras posibles:** deep link de confirmación hacia la app, Play App Signing en CI y nuevas rondas de usabilidad tras corregir hallazgos S1/S2.
 
 ---
 

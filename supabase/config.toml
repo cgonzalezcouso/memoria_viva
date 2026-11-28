@@ -1,5 +1,12 @@
 # Supabase local / deploy config
 # https://supabase.com/docs/guides/functions
+# Auth remoto: activa Confirm email + leaked password protection en el dashboard
+# (ver docs/supabase-hardening-checklist.md).
+
+[auth.email]
+enabled = true
+enable_confirmations = true
+double_confirm_changes = true
 
 [functions.send-weekly-report]
 verify_jwt = true

@@ -51,6 +51,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
+    final pendingEmail = auth.value?.pendingConfirmationEmail;
+    if (auth.value?.needsEmailConfirmation == true && pendingEmail != null) {
+      context.go(
+        '${AppRoutes.confirmEmail}?email=${Uri.encodeComponent(pendingEmail)}',
+      );
+      return;
+    }
+
     if (_selectedRole == UserRole.caregiver) {
       context.go(AppRoutes.linkPatient);
     } else {

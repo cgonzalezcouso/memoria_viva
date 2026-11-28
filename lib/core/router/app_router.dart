@@ -19,10 +19,12 @@ import '../../features/assistance/mood_screen.dart';
 import '../../features/assistance/reminiscence_album_screen.dart';
 import '../../features/assistance/routines_hub_screen.dart';
 import '../../features/assistance/sleep_screen.dart';
+import '../../features/auth/confirm_email_screen.dart';
 import '../../features/auth/link_patient_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/profile_screen.dart';
 import '../../features/auth/register_screen.dart';
+import '../../features/settings/usability_feedback_screen.dart';
 import '../../features/home/daily_session_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/stimulation/attention_exercise_screen.dart';
@@ -51,10 +53,12 @@ import '../providers/auth_providers.dart';
 abstract final class AppRoutes {
   static const login = '/login';
   static const register = '/registro';
+  static const confirmEmail = '/confirmar-correo';
   static const linkPatient = '/vincular';
   static const profile = '/perfil';
   static const accessibility = '/accesibilidad';
   static const appLock = '/seguridad/bloqueo';
+  static const usabilityFeedback = '/pruebas/usabilidad';
   static const supabaseSettings = '/configuracion/supabase';
   static const home = '/';
   static const dailySession = '/hoy/sesion';
@@ -95,9 +99,11 @@ abstract final class AppRoutes {
   static const _publicRoutes = {
     login,
     register,
+    confirmEmail,
     supabaseSettings,
     accessibility,
     appLock,
+    usabilityFeedback,
   };
 }
 
@@ -125,6 +131,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
+      if (auth.value?.needsEmailConfirmation == true &&
+          location != AppRoutes.confirmEmail) {
+        final email = auth.value?.pendingConfirmationEmail;
+        if (email != null && email.isNotEmpty) {
+          return '${AppRoutes.confirmEmail}?email=${Uri.encodeComponent(email)}';
+        }
+        return AppRoutes.confirmEmail;
+      }
+
       if (location == AppRoutes.linkPatient) {
         final role = auth.value?.profile?.role;
         if (!isAuthenticated || role != UserRole.caregiver) {
@@ -143,7 +158,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           hasProfile &&
           isAuthRoute &&
           location != AppRoutes.accessibility &&
-          location != AppRoutes.appLock) {
+          location != AppRoutes.appLock &&
+          location != AppRoutes.usabilityFeedback) {
         return AppRoutes.home;
       }
 
@@ -157,6 +173,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.register,
         builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.confirmEmail,
+        builder: (context, state) {
+          final email = state.uri.queryParameters['email'];
+          return ConfirmEmailScreen(email: email);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.usabilityFeedback,
+        builder: (context, state) => const UsabilityFeedbackScreen(),
       ),
       GoRoute(
         path: AppRoutes.linkPatient,

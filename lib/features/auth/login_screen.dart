@@ -20,6 +20,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _repairingProfile = false;
+  bool _resendingConfirmation = false;
+  bool _showResendConfirmation = false;
   String? _profileError;
 
   @override
@@ -72,6 +74,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
+    setState(() => _showResendConfirmation = false);
+
     await ref.read(authControllerProvider.notifier).signIn(
           _emailController.text,
           _passwordController.text,
@@ -81,13 +85,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final auth = ref.read(authControllerProvider);
     if (auth.hasError) {
+      final message = authErrorMessage(auth.error);
+      final needsConfirm = message.toLowerCase().contains('confirma tu correo');
+      setState(() => _showResendConfirmation = needsConfirm);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(authErrorMessage(auth.error))),
+        SnackBar(content: Text(message)),
       );
       return;
     }
 
     _goHomeIfReady();
+  }
+
+  Future<void> _resendConfirmation() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) return;
+
+    setState(() => _resendingConfirmation = true);
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .resendConfirmationEmail(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Te hemos reenviado el correo de confirmación.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(authErrorMessage(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _resendingConfirmation = false);
+    }
   }
 
   @override
@@ -228,6 +260,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           : const Text('Entrar'),
                     ),
                   ),
+                  if (_showResendConfirmation) ...[
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: (_resendingConfirmation || isLoading)
+                          ? null
+                          : _resendConfirmation,
+                      child: _resendingConfirmation
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Reenviar correo de confirmación'),
+                    ),
+                  ],
                 ],
               ),
             ),

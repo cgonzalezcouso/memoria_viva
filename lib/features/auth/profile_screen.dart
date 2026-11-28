@@ -50,6 +50,8 @@ class ProfileScreen extends ConsumerWidget {
             const _AccessibilityButton(),
             const SizedBox(height: 12),
             const _AppLockButton(),
+            const SizedBox(height: 12),
+            const _UsabilityButton(),
           ],
         ),
       );
@@ -137,6 +139,8 @@ class ProfileScreen extends ConsumerWidget {
           const _AccessibilityButton(),
           const SizedBox(height: 12),
           const _AppLockButton(),
+          const SizedBox(height: 12),
+          const _UsabilityButton(),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
@@ -166,6 +170,22 @@ class _BackupButton extends ConsumerWidget {
         onPressed: () => exportAccountBackup(context, ref),
         icon: const Icon(Icons.ios_share_outlined),
         label: const Text('Copia de seguridad / exportar'),
+      ),
+    );
+  }
+}
+
+class _UsabilityButton extends StatelessWidget {
+  const _UsabilityButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () => context.push(AppRoutes.usabilityFeedback),
+        icon: const Icon(Icons.science_outlined),
+        label: const Text('Notas de usabilidad'),
       ),
     );
   }

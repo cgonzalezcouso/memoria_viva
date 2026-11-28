@@ -181,15 +181,27 @@ class AuthController extends AsyncNotifier<AuthState> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      final profile = await ref.read(authServiceProvider).signUp(
+      final result = await ref.read(authServiceProvider).signUp(
             email: email,
             password: password,
             fullName: fullName,
             role: role,
           );
+      if (result.needsEmailConfirmation) {
+        return AuthState(pendingConfirmationEmail: result.pendingEmail);
+      }
       final session = ref.read(authServiceProvider).currentSession;
-      return AuthState(session: session, profile: profile);
+      return AuthState(session: session, profile: result.profile);
     });
+    ref.read(routerRefreshProvider).notify();
+  }
+
+  Future<void> resendConfirmationEmail(String email) async {
+    await ref.read(authServiceProvider).resendConfirmationEmail(email);
+  }
+
+  Future<void> clearPendingConfirmation() async {
+    state = const AsyncData(AuthState());
     ref.read(routerRefreshProvider).notify();
   }
 

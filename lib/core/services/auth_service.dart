@@ -85,7 +85,7 @@ class AuthService {
     return fetchProfile(userId);
   }
 
-  Future<UserProfile> signUp({
+  Future<SignUpResult> signUp({
     required String email,
     required String password,
     required String fullName,
@@ -96,8 +96,9 @@ class AuthService {
       throw AuthFailure('Supabase no está configurado.');
     }
 
+    final trimmedEmail = email.trim();
     final response = await client.auth.signUp(
-      email: email.trim(),
+      email: trimmedEmail,
       password: password,
       data: {
         'full_name': fullName.trim(),
@@ -110,16 +111,54 @@ class AuthService {
       throw AuthFailure('No se pudo crear la cuenta.');
     }
 
+    // Supabase oculta cuentas existentes devolviendo user sin identities.
+    final identities = user.identities;
+    if (identities != null && identities.isEmpty) {
+      throw AuthFailure(
+        'Ya existe una cuenta con ese correo. Prueba a iniciar sesión.',
+      );
+    }
+
+    // Con "Confirm email" activo no hay sesión hasta confirmar el enlace.
+    if (response.session == null) {
+      return SignUpResult.needsEmailConfirmation(trimmedEmail);
+    }
+
     final ensured = await ensureProfile(user.id);
-    if (ensured != null) return ensured;
+    if (ensured != null) {
+      return SignUpResult.ready(ensured);
+    }
 
     // El trigger / RPC aún no están disponibles: perfil local provisional.
-    return UserProfile(
-      id: user.id,
-      fullName: fullName.trim(),
-      role: role,
-      createdAt: DateTime.now(),
+    return SignUpResult.ready(
+      UserProfile(
+        id: user.id,
+        fullName: fullName.trim(),
+        role: role,
+        createdAt: DateTime.now(),
+      ),
     );
+  }
+
+  Future<void> resendConfirmationEmail(String email) async {
+    final client = _client;
+    if (client == null) {
+      throw AuthFailure('Supabase no está configurado.');
+    }
+
+    final trimmed = email.trim();
+    if (trimmed.isEmpty || !trimmed.contains('@')) {
+      throw AuthFailure('Correo no válido.');
+    }
+
+    try {
+      await client.auth.resend(
+        type: OtpType.signup,
+        email: trimmed,
+      );
+    } on AuthException catch (error) {
+      throw AuthFailure(error.message);
+    }
   }
 
   Future<UserProfile> signIn({
@@ -131,10 +170,14 @@ class AuthService {
       throw AuthFailure('Supabase no está configurado.');
     }
 
-    await client.auth.signInWithPassword(
-      email: email.trim(),
-      password: password,
-    );
+    try {
+      await client.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on AuthException catch (error) {
+      throw AuthFailure(error.message);
+    }
 
     final userId = client.auth.currentUser?.id;
     if (userId == null) {
@@ -330,20 +373,36 @@ class LinkCode {
   final DateTime expiresAt;
 }
 
+class SignUpResult {
+  const SignUpResult.ready(this.profile) : pendingEmail = null;
+
+  const SignUpResult.needsEmailConfirmation(this.pendingEmail) : profile = null;
+
+  final UserProfile? profile;
+  final String? pendingEmail;
+
+  bool get needsEmailConfirmation => pendingEmail != null;
+}
+
 class AuthState {
   const AuthState({
     this.session,
     this.profile,
     this.isGuest = false,
+    this.pendingConfirmationEmail,
   });
 
   final Session? session;
   final UserProfile? profile;
   final bool isGuest;
+  final String? pendingConfirmationEmail;
 
   bool get isAuthenticated => isGuest || session != null;
 
   bool get needsProfile => session != null && profile == null;
+
+  bool get needsEmailConfirmation =>
+      pendingConfirmationEmail != null && session == null;
 
   UserRole? get role => profile?.role;
 
