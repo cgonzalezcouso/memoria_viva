@@ -81,19 +81,35 @@ abstract final class AppTheme {
     required Color cardColor,
   }) {
     final scale = settings.textScaleFactor;
+    final boldExtra = settings.boldText ? FontWeight.w700 : null;
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colorScheme.surface,
-      textTheme: _accessibleTextTheme(colorScheme.onSurface, scale),
+      textTheme: _accessibleTextTheme(
+        colorScheme.onSurface,
+        scale,
+        bold: settings.boldText,
+      ),
+      pageTransitionsTheme: settings.reduceMotion
+          ? const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: _InstantPageTransitionsBuilder(),
+                TargetPlatform.iOS: _InstantPageTransitionsBuilder(),
+                TargetPlatform.windows: _InstantPageTransitionsBuilder(),
+                TargetPlatform.macOS: _InstantPageTransitionsBuilder(),
+                TargetPlatform.linux: _InstantPageTransitionsBuilder(),
+              },
+            )
+          : const PageTransitionsTheme(),
       appBarTheme: AppBarTheme(
         centerTitle: true,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
         titleTextStyle: TextStyle(
           fontSize: 24 * scale,
-          fontWeight: FontWeight.w700,
+          fontWeight: boldExtra ?? FontWeight.w700,
           color: colorScheme.onPrimary,
         ),
       ),
@@ -108,16 +124,50 @@ abstract final class AppTheme {
           padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16 * scale),
           textStyle: TextStyle(
             fontSize: 20 * scale,
-            fontWeight: FontWeight.w600,
+            fontWeight: boldExtra ?? FontWeight.w600,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: Size.fromHeight(56 * scale),
+          side: BorderSide(
+            color: colorScheme.outline,
+            width: settings.highContrast ? 2.5 : 1.5,
+          ),
+          textStyle: TextStyle(
+            fontSize: 18 * scale,
+            fontWeight: boldExtra ?? FontWeight.w600,
+          ),
+        ),
+      ),
       listTileTheme: ListTileThemeData(
         minVerticalPadding: 16 * scale,
         contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 8 * scale),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return colorScheme.onPrimary;
+          }
+          return colorScheme.outline;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return colorScheme.primary;
+          }
+          return colorScheme.surfaceContainerHighest;
+        }),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        contentTextStyle: TextStyle(
+          fontSize: 18 * scale,
+          fontWeight: boldExtra ?? FontWeight.w600,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -127,21 +177,75 @@ abstract final class AppTheme {
           vertical: 18 * scale,
         ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: colorScheme.primary,
+            width: settings.highContrast ? 3 : 2,
+          ),
+        ),
       ),
+      focusColor: colorScheme.secondary.withValues(alpha: 0.35),
+      visualDensity: VisualDensity.standard,
     );
   }
 
-  static TextTheme _accessibleTextTheme(Color color, double scale) {
+  static TextTheme _accessibleTextTheme(
+    Color color,
+    double scale, {
+    required bool bold,
+  }) {
+    FontWeight weight(FontWeight base) =>
+        bold ? FontWeight.w700 : base;
+
     final base = TextTheme(
-      headlineLarge: TextStyle(fontSize: 34 * scale, fontWeight: FontWeight.w700),
-      headlineMedium: TextStyle(fontSize: 28 * scale, fontWeight: FontWeight.w700),
-      titleLarge: TextStyle(fontSize: 24 * scale, fontWeight: FontWeight.w600),
-      titleMedium: TextStyle(fontSize: 20 * scale, fontWeight: FontWeight.w600),
-      bodyLarge: TextStyle(fontSize: 20 * scale, height: 1.5),
-      bodyMedium: TextStyle(fontSize: 18 * scale, height: 1.5),
-      labelLarge: TextStyle(fontSize: 18 * scale, fontWeight: FontWeight.w600),
+      headlineLarge: TextStyle(
+        fontSize: 34 * scale,
+        fontWeight: weight(FontWeight.w700),
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 28 * scale,
+        fontWeight: weight(FontWeight.w700),
+      ),
+      titleLarge: TextStyle(
+        fontSize: 24 * scale,
+        fontWeight: weight(FontWeight.w600),
+      ),
+      titleMedium: TextStyle(
+        fontSize: 20 * scale,
+        fontWeight: weight(FontWeight.w600),
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 20 * scale,
+        height: 1.5,
+        fontWeight: weight(FontWeight.w400),
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 18 * scale,
+        height: 1.5,
+        fontWeight: weight(FontWeight.w400),
+      ),
+      labelLarge: TextStyle(
+        fontSize: 18 * scale,
+        fontWeight: weight(FontWeight.w600),
+      ),
     );
 
     return base.apply(bodyColor: color, displayColor: color);
+  }
+}
+
+class _InstantPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _InstantPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
   }
 }

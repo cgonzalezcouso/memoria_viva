@@ -7,11 +7,27 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 import '../../config/env.dart';
 import '../../features/auth/auth_error_message.dart';
 import '../constants/patient_ids.dart';
+import '../models/security_audit_event.dart';
 import '../models/user_profile.dart';
 import '../models/user_role.dart';
 import '../services/auth_service.dart';
+import '../services/security_audit_service.dart';
 
 final authServiceProvider = Provider<AuthService>((ref) => AuthService());
+
+final securityAuditServiceProvider = Provider<SecurityAuditService>(
+  (ref) => SecurityAuditService(),
+);
+
+final recentSecurityAuditProvider =
+    FutureProvider<List<SecurityAuditEvent>>((ref) async {
+  final auth = ref.watch(authControllerProvider).value;
+  if (auth == null || auth.isGuest || auth.profile == null) {
+    return const [];
+  }
+
+  return ref.read(securityAuditServiceProvider).fetchRecent();
+});
 
 final routerRefreshProvider = Provider<RouterRefreshNotifier>((ref) {
   final notifier = RouterRefreshNotifier();
@@ -64,6 +80,19 @@ final linkedPatientsProvider = FutureProvider<List<UserProfile>>((ref) async {
   }
 
   return ref.read(authServiceProvider).fetchLinkedPatients(auth.profile!.id);
+});
+
+final linkedCaregiversProvider = FutureProvider<List<UserProfile>>((ref) async {
+  final auth = ref.watch(authControllerProvider).value;
+  if (auth == null || auth.isGuest || auth.profile == null) {
+    return const [];
+  }
+
+  if (auth.profile!.role != UserRole.patient) {
+    return const [];
+  }
+
+  return ref.read(authServiceProvider).fetchLinkedCaregivers(auth.profile!.id);
 });
 
 class AuthController extends AsyncNotifier<AuthState> {
@@ -171,16 +200,50 @@ class AuthController extends AsyncNotifier<AuthState> {
     ref.read(routerRefreshProvider).notify();
   }
 
-  Future<void> linkPatient(String patientId) async {
+  Future<void> linkPatient(String code) async {
     final auth = state.value;
-    final caregiverId = auth?.profile?.id;
+    if (auth?.profile?.id == null) return;
+
+    await ref.read(authServiceProvider).linkPatientWithCode(code);
+    ref.invalidate(linkedPatientsProvider);
+    ref.invalidate(recentSecurityAuditProvider);
+  }
+
+  Future<LinkCode> createLinkCode({int minutes = 30}) async {
+    final code =
+        await ref.read(authServiceProvider).createLinkCode(minutes: minutes);
+    ref.invalidate(recentSecurityAuditProvider);
+    return code;
+  }
+
+  Future<void> unlinkAsCaregiver(String patientId) async {
+    final caregiverId = state.value?.profile?.id;
     if (caregiverId == null) return;
 
-    await ref.read(authServiceProvider).linkPatient(
+    await ref.read(authServiceProvider).unlinkCaregiver(
+          patientId: patientId,
           caregiverId: caregiverId,
-          patientId: patientId.trim(),
         );
+
+    final selected = ref.read(selectedPatientIdProvider);
+    if (selected == patientId) {
+      ref.read(selectedPatientIdProvider.notifier).clear();
+    }
+
     ref.invalidate(linkedPatientsProvider);
+    ref.invalidate(recentSecurityAuditProvider);
+  }
+
+  Future<void> unlinkAsPatient(String caregiverId) async {
+    final patientId = state.value?.profile?.id;
+    if (patientId == null) return;
+
+    await ref.read(authServiceProvider).unlinkCaregiver(
+          patientId: patientId,
+          caregiverId: caregiverId,
+        );
+    ref.invalidate(linkedCaregiversProvider);
+    ref.invalidate(recentSecurityAuditProvider);
   }
 }
 

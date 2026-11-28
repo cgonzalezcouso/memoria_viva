@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/activity_difficulty_config.dart';
 import '../../core/models/cognitive_activity_type.dart';
 import '../../core/models/cognitive_difficulty.dart';
+import '../../core/providers/accessibility_providers.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -214,10 +217,15 @@ class _CalculationExerciseScreenState
     if (_answered || _finished) return;
 
     final question = _questions[_index];
+    final correct = value == question.correctAnswer;
     setState(() {
       _answered = true;
-      if (value == question.correctAnswer) _score += _pointsPerRound;
+      if (correct) _score += _pointsPerRound;
     });
+
+    if (mounted) {
+      await AccessibilityFeedback.notifyAnswer(context, ref, correct: correct);
+    }
 
     if (_index == _questions.length - 1) {
       final difficulty = ref.read(cognitiveDifficultyProvider);
@@ -235,7 +243,11 @@ class _CalculationExerciseScreenState
       return;
     }
 
-    await Future<void>.delayed(const Duration(seconds: 1));
+    final reduceMotion =
+        ref.read(accessibilitySettingsProvider).value?.reduceMotion ?? false;
+    await Future<void>.delayed(
+      Duration(milliseconds: reduceMotion ? 200 : 1000),
+    );
     if (!mounted) return;
     setState(() {
       _index++;
@@ -288,6 +300,7 @@ class _CalculationExerciseScreenState
                 textAlign: TextAlign.center,
               ),
             const SizedBox(height: 24),
+            SpeakOnAppear(text: '¿Cuánto es ${question.prompt}?'),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(

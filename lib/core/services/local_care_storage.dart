@@ -63,6 +63,7 @@ class LocalCareStorage {
               'scheduled_time': task.scheduledTime,
               'is_completed': task.isCompleted,
               'notes': task.notes,
+              'template_id': task.templateId,
             },
           )
           .toList(),
@@ -153,5 +154,42 @@ class LocalCareStorage {
   Future<void> saveCognitiveDifficulty(CognitiveDifficulty difficulty) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cognitiveDifficultyKey, difficulty.name);
+  }
+
+  Future<List<Map<String, dynamic>>> loadJsonMaps(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(key);
+    if (raw == null) return const [];
+
+    final list = jsonDecode(raw) as List;
+    return list.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<void> saveJsonMaps(
+    String key,
+    List<Map<String, dynamic>> maps,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, jsonEncode(maps));
+  }
+
+  Future<List<String>> loadStringList(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(key) ?? const [];
+  }
+
+  Future<void> saveStringList(String key, List<String> values) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(key, values);
+  }
+
+  Future<bool> loadFlag(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(key) ?? false;
+  }
+
+  Future<void> saveFlag(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
   }
 }

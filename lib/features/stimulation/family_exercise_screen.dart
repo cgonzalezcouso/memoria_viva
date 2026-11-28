@@ -9,6 +9,9 @@ import '../../core/models/cognitive_difficulty.dart';
 import '../../core/models/family_memory.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/accessible_option_button.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -73,7 +76,12 @@ class _FamilyExerciseScreenState extends ConsumerState<FamilyExerciseScreen> {
 
   Future<void> _answer(String option) async {
     if (_finished || _questions.isEmpty) return;
-    if (option == _questions[_index].correct) _score += _pointsPerRound;
+    final correct = option == _questions[_index].correct;
+    if (correct) _score += _pointsPerRound;
+
+    if (mounted) {
+      await AccessibilityFeedback.notifyAnswer(context, ref, correct: correct);
+    }
 
     if (_index == _questions.length - 1) {
       setState(() => _finished = true);
@@ -167,6 +175,11 @@ class _FamilyExerciseScreenState extends ConsumerState<FamilyExerciseScreen> {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
+                SpeakOnAppear(
+                  text: q.prompt.contains('relación')
+                      ? '${q.prompt.replaceAll(' contigo?', '')} ${q.name}'
+                      : q.prompt,
+                ),
                 Text(q.prompt, style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
                 Card(
@@ -190,12 +203,10 @@ class _FamilyExerciseScreenState extends ConsumerState<FamilyExerciseScreen> {
                 ),
                 const SizedBox(height: 24),
                 ...q.options.map(
-                  (option) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: ElevatedButton(
-                      onPressed: _finished ? null : () => _answer(option),
-                      child: Text(option),
-                    ),
+                  (option) => AccessibleOptionButton(
+                    label: option,
+                    onPressed: _finished ? null : () => _answer(option),
+                    enabled: !_finished,
                   ),
                 ),
                 if (_finished) ...[

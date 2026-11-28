@@ -48,3 +48,4 @@ app.*.map.json
 
 # Credenciales locales de Supabase (no subir al repositorio)
 supabase.local.json
+supabase/.temp/

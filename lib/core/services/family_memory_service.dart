@@ -13,10 +13,30 @@ class FamilyMemoryService {
   static const _uuid = Uuid();
 
   static const _defaultMemories = [
-    (name: 'María', relationship: 'Hija', emoji: '👩'),
-    (name: 'Carlos', relationship: 'Nieto', emoji: '👦'),
-    (name: 'Ana', relationship: 'Hermana', emoji: '👩‍🦳'),
-    (name: 'Pedro', relationship: 'Esposo', emoji: '👨'),
+    (
+      name: 'María',
+      relationship: 'Hija',
+      emoji: '👩',
+      story: 'Tu hija María. Suele llamar los domingos por la tarde.',
+    ),
+    (
+      name: 'Carlos',
+      relationship: 'Nieto',
+      emoji: '👦',
+      story: 'Tu nieto Carlos. Le gusta dibujar y venir a merendar.',
+    ),
+    (
+      name: 'Ana',
+      relationship: 'Hermana',
+      emoji: '👩‍🦳',
+      story: 'Tu hermana Ana. Compartisteis la casa de la infancia.',
+    ),
+    (
+      name: 'Pedro',
+      relationship: 'Esposo',
+      emoji: '👨',
+      story: 'Tu esposo Pedro. Paseabais juntos después de comer.',
+    ),
   ];
 
   Future<List<FamilyMemory>> fetchActiveMemories({
@@ -43,6 +63,7 @@ class FamilyMemoryService {
               displayName: entry.value.name,
               relationship: entry.value.relationship,
               emoji: entry.value.emoji,
+              story: entry.value.story,
             ),
           )
           .toList();
@@ -68,6 +89,8 @@ class FamilyMemoryService {
     required String displayName,
     required String relationship,
     required String emoji,
+    String? story,
+    String? photoUrl,
   }) async {
     final memory = FamilyMemory(
       id: _uuid.v4(),
@@ -75,10 +98,12 @@ class FamilyMemoryService {
       displayName: displayName,
       relationship: relationship,
       emoji: emoji,
+      story: _blankToNull(story),
+      photoUrl: _blankToNull(photoUrl),
     );
 
     if (!Env.isSupabaseConfigured || patientId == PatientIds.local) {
-      final stored = await _storage.loadFamilyMemories(patientId);
+      final stored = await _editableLocal(patientId);
       await _storage.saveFamilyMemories(patientId, [...stored, memory]);
       return;
     }
@@ -91,9 +116,33 @@ class FamilyMemoryService {
     }
   }
 
+  Future<void> updateMemory(FamilyMemory memory) async {
+    if (!Env.isSupabaseConfigured || memory.patientId == PatientIds.local) {
+      final stored = await _editableLocal(memory.patientId);
+      final exists = stored.any((item) => item.id == memory.id);
+      final updated = exists
+          ? [
+              for (final item in stored)
+                if (item.id == memory.id) memory else item,
+            ]
+          : [...stored, memory];
+      await _storage.saveFamilyMemories(memory.patientId, updated);
+      return;
+    }
+
+    await SupabaseConfig.client.from('family_memories').update({
+      'display_name': memory.displayName,
+      'relationship': memory.relationship,
+      'emoji': memory.emoji,
+      'photo_url': memory.photoUrl,
+      'story': memory.story,
+      'active': memory.active,
+    }).eq('id', memory.id);
+  }
+
   Future<void> deleteMemory(FamilyMemory memory) async {
     if (!Env.isSupabaseConfigured || memory.patientId == PatientIds.local) {
-      final stored = await _storage.loadFamilyMemories(memory.patientId);
+      final stored = await _editableLocal(memory.patientId);
       await _storage.saveFamilyMemories(
         memory.patientId,
         stored.where((m) => m.id != memory.id).toList(),
@@ -113,5 +162,17 @@ class FamilyMemoryService {
         stored.where((m) => m.id != memory.id).toList(),
       );
     }
+  }
+
+  Future<List<FamilyMemory>> _editableLocal(String patientId) async {
+    final stored = await _storage.loadFamilyMemories(patientId);
+    if (stored.isNotEmpty) return stored;
+    return fetchAllMemories(patientId: patientId);
+  }
+
+  String? _blankToNull(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
   }
 }

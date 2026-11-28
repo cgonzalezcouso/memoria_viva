@@ -28,12 +28,23 @@ String authErrorMessage(Object? error) {
     return 'Ya existe una cuenta con ese correo. Prueba a iniciar sesión.';
   }
 
-  if (text.contains('email not confirmed')) {
-    return 'Confirma tu correo antes de iniciar sesión (revisa la bandeja de entrada).';
+  if (text.contains('email not confirmed') ||
+      text.contains('email_not_confirmed')) {
+    return 'Confirma tu correo antes de iniciar sesión '
+        '(revisa la bandeja de entrada y spam).';
   }
 
-  if (text.contains('password') && text.contains('weak')) {
-    return 'La contraseña es demasiado débil. Usa al menos 6 caracteres.';
+  if (text.contains('password') &&
+      (text.contains('weak') ||
+          text.contains('pwned') ||
+          text.contains('leaked') ||
+          text.contains('hibp'))) {
+    return 'Esa contraseña no es segura. Elige otra de al menos 8 caracteres '
+        'que no haya aparecido en filtraciones.';
+  }
+
+  if (text.contains('signup_disabled') || text.contains('signups not allowed')) {
+    return 'El registro no está disponible ahora mismo.';
   }
 
   return error.toString().replaceFirst('Exception: ', '');

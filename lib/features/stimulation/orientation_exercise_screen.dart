@@ -8,6 +8,9 @@ import '../../core/config/activity_difficulty_config.dart';
 import '../../core/models/cognitive_activity_type.dart';
 import '../../core/models/cognitive_difficulty.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/accessible_option_button.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -295,8 +298,13 @@ class _OrientationExerciseScreenState
     if (_finished) return;
     final difficulty = ref.read(cognitiveDifficultyProvider);
 
-    if (option == _questions[_index].correctAnswer) {
+    final correct = option == _questions[_index].correctAnswer;
+    if (correct) {
       _score += ActivityDifficultyConfig.pointsPerRound(_questions.length);
+    }
+
+    if (mounted) {
+      await AccessibilityFeedback.notifyAnswer(context, ref, correct: correct);
     }
 
     if (_index == _questions.length - 1) {
@@ -353,6 +361,7 @@ class _OrientationExerciseScreenState
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
+            SpeakOnAppear(text: question.prompt),
             Text(
               question.prompt,
               style: theme.textTheme.headlineMedium,
@@ -360,12 +369,10 @@ class _OrientationExerciseScreenState
             ),
             const SizedBox(height: 32),
             ...question.options.map(
-              (option) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: ElevatedButton(
-                  onPressed: _finished ? null : () => _answer(option),
-                  child: Text(option),
-                ),
+              (option) => AccessibleOptionButton(
+                label: option,
+                onPressed: _finished ? null : () => _answer(option),
+                enabled: !_finished,
               ),
             ),
             if (_finished) ...[

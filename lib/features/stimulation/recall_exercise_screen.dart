@@ -7,6 +7,8 @@ import '../../core/config/activity_difficulty_config.dart';
 import '../../core/models/cognitive_activity_type.dart';
 import '../../core/models/cognitive_difficulty.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -84,11 +86,23 @@ class _RecallExerciseScreenState extends ConsumerState<RecallExerciseScreen> {
     final difficulty = ref.read(cognitiveDifficultyProvider);
     final totalRounds = _totalRounds(difficulty);
 
-    if (item == _correctItem) {
+    final correct = item == _correctItem;
+    if (correct) {
       _score += ActivityDifficultyConfig.pointsPerRound(totalRounds);
     }
 
+    if (mounted) {
+      await AccessibilityFeedback.notifyAnswer(context, ref, correct: correct);
+    }
+
     if (_index >= totalRounds - 1) {
+      if (mounted) {
+        await AccessibilityFeedback.announce(
+          context,
+          ref,
+          'Ejercicio completado. Puntuación: ${min(_score, 100)}',
+        );
+      }
       setState(() => _finished = true);
       await saveCognitiveSession(
         ref,
@@ -127,6 +141,11 @@ class _RecallExerciseScreenState extends ConsumerState<RecallExerciseScreen> {
 
     final theme = Theme.of(context);
     final totalRounds = _totalRounds(difficulty);
+    final speakText = _finished
+        ? 'Puntuación: ${min(_score, 100)}'
+        : _showingItems
+            ? 'Ronda ${_index + 1} de $totalRounds. Memoriza estos objetos'
+            : 'Ronda ${_index + 1} de $totalRounds. ¿Cuál viste? Selecciona el objeto que apareció';
 
     if (_showingItems && !_finished && !_timerStarted) {
       _timerStarted = true;
@@ -142,6 +161,7 @@ class _RecallExerciseScreenState extends ConsumerState<RecallExerciseScreen> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
+            SpeakOnAppear(text: speakText),
             Text(
               _finished
                   ? 'Puntuación: ${min(_score, 100)}'

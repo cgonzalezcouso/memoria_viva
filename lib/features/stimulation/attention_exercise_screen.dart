@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/activity_difficulty_config.dart';
 import '../../core/models/cognitive_activity_type.dart';
+import '../../core/providers/accessibility_providers.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -76,15 +79,27 @@ class _AttentionExerciseScreenState
   }
 
   Future<void> _checkAnswer(int answer) async {
+    final correct = answer == _targetCount;
     setState(() {
       _selectedAnswer = answer;
       _answered = true;
-      if (answer == _targetCount) {
+      if (correct) {
         _score += _pointsPerRound;
       }
     });
 
+    if (mounted) {
+      await AccessibilityFeedback.notifyAnswer(context, ref, correct: correct);
+    }
+
     if (_round >= _totalRounds) {
+      if (mounted) {
+        await AccessibilityFeedback.announce(
+          context,
+          ref,
+          'Sesión completada. Puntuación: ${min(_score, 100)}',
+        );
+      }
       await saveCognitiveSession(
         ref,
         activityType: CognitiveActivityType.atencion,
@@ -97,7 +112,11 @@ class _AttentionExerciseScreenState
       return;
     }
 
-    await Future<void>.delayed(const Duration(seconds: 1));
+    final reduceMotion =
+        ref.read(accessibilitySettingsProvider).value?.reduceMotion ?? false;
+    await Future<void>.delayed(
+      Duration(milliseconds: reduceMotion ? 200 : 1000),
+    );
     if (!mounted) return;
     setState(() {
       _round++;
@@ -126,6 +145,8 @@ class _AttentionExerciseScreenState
     final maxAnswer = ActivityDifficultyConfig.attentionMaxTarget(
       ref.watch(cognitiveDifficultyProvider),
     );
+    final prompt =
+        '¿Cuántos círculos ${_colorName(_targetColor)} ves?';
 
     return Scaffold(
       appBar: AppBar(
@@ -143,8 +164,9 @@ class _AttentionExerciseScreenState
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
+            SpeakOnAppear(text: prompt),
             Text(
-              '¿Cuántos círculos ${_colorName(_targetColor)} ves?',
+              prompt,
               style: theme.textTheme.headlineMedium,
               textAlign: TextAlign.center,
             ),
@@ -173,17 +195,22 @@ class _AttentionExerciseScreenState
                 final value = index + 1;
                 final isSelected = _selectedAnswer == value;
 
-                return SizedBox(
-                  width: 72,
-                  height: 72,
-                  child: ElevatedButton(
-                    onPressed: _answered ? null : () => _checkAnswer(value),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isSelected
-                          ? theme.colorScheme.secondary
-                          : theme.colorScheme.primary,
+                return Semantics(
+                  button: true,
+                  label: 'Respuesta $value',
+                  hint: 'Pulsa para indicar que ves $value círculos',
+                  child: SizedBox(
+                    width: 72,
+                    height: 72,
+                    child: ElevatedButton(
+                      onPressed: _answered ? null : () => _checkAnswer(value),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isSelected
+                            ? theme.colorScheme.secondary
+                            : theme.colorScheme.primary,
+                      ),
+                      child: Text('$value', style: const TextStyle(fontSize: 24)),
                     ),
-                    child: Text('$value', style: const TextStyle(fontSize: 24)),
                   ),
                 );
               }),

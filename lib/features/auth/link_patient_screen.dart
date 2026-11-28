@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/models/user_profile.dart';
 import '../../core/models/user_role.dart';
 import '../../core/providers/auth_providers.dart';
 import '../../core/router/app_router.dart';
+import 'auth_error_message.dart';
 import '../../shared/widgets/info_banner.dart';
 import '../../shared/widgets/section_header.dart';
 
@@ -45,10 +47,50 @@ class _LinkPatientScreenState extends ConsumerState<LinkPatientScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(authErrorMessage(error))),
       );
     } finally {
       if (mounted) setState(() => _isLinking = false);
+    }
+  }
+
+  Future<void> _confirmUnlink(
+    BuildContext context,
+    UserProfile patient,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Desvincular persona'),
+        content: Text('¿Dejar de ver el progreso de ${patient.fullName}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Desvincular'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .unlinkAsCaregiver(patient.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Persona desvinculada')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(authErrorMessage(error))),
+      );
     }
   }
 
@@ -85,8 +127,8 @@ class _LinkPatientScreenState extends ConsumerState<LinkPatientScreen> {
             const InfoBanner(
               icon: Icons.link,
               message:
-                  'El código es un identificador único. '
-                  'Cópialo desde el perfil de la persona.',
+                  'Introduce el código de 8 caracteres que la persona '
+                  'generó en su perfil. Caduca en 30 minutos y es de un solo uso.',
             ),
             const SizedBox(height: 24),
             Form(
@@ -95,14 +137,19 @@ class _LinkPatientScreenState extends ConsumerState<LinkPatientScreen> {
                 children: [
                   TextFormField(
                     controller: _patientIdController,
+                    textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(
                       labelText: 'Código de vinculación',
                       prefixIcon: Icon(Icons.qr_code_2_outlined),
-                      helperText: 'Pega el código completo',
+                      helperText: '8 caracteres (ejemplo: AB3K7M2P)',
                     ),
                     validator: (value) {
-                      if (value == null || value.trim().length < 8) {
-                        return 'Código no válido';
+                      final normalized = (value ?? '')
+                          .trim()
+                          .toUpperCase()
+                          .replaceAll(RegExp(r'[\s-]'), '');
+                      if (normalized.length != 8) {
+                        return 'El código debe tener 8 caracteres';
                       }
                       return null;
                     },
@@ -145,7 +192,12 @@ class _LinkPatientScreenState extends ConsumerState<LinkPatientScreen> {
                           child: ListTile(
                             leading: const Icon(Icons.person),
                             title: Text(patient.fullName),
-                            subtitle: Text(patient.id),
+                            trailing: IconButton(
+                              tooltip: 'Desvincular',
+                              icon: const Icon(Icons.link_off),
+                              onPressed: () =>
+                                  _confirmUnlink(context, patient),
+                            ),
                           ),
                         ),
                       )

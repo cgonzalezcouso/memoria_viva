@@ -3,15 +3,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/env.dart';
+import '../../features/assistance/adherence_screen.dart';
+import '../../features/assistance/appointments_screen.dart';
+import '../../features/assistance/care_alerts_screen.dart';
 import '../../features/assistance/caregiver_dashboard_screen.dart';
+import '../../features/assistance/daily_notes_screen.dart';
 import '../../features/assistance/daily_routine_screen.dart';
+import '../../features/assistance/errands_screen.dart';
+import '../../features/assistance/family_chat_screen.dart';
+import '../../features/assistance/help_contact_screen.dart';
+import '../../features/assistance/hydration_screen.dart';
 import '../../features/assistance/manage_care_screen.dart';
 import '../../features/assistance/medication_reminder_screen.dart';
+import '../../features/assistance/mood_screen.dart';
+import '../../features/assistance/reminiscence_album_screen.dart';
 import '../../features/assistance/routines_hub_screen.dart';
+import '../../features/assistance/sleep_screen.dart';
 import '../../features/auth/link_patient_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/profile_screen.dart';
 import '../../features/auth/register_screen.dart';
+import '../../features/home/daily_session_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/stimulation/attention_exercise_screen.dart';
 import '../../features/stimulation/calculation_exercise_screen.dart';
@@ -29,6 +41,7 @@ import '../../features/stimulation/nature_exercise_screen.dart';
 import '../../features/stimulation/kitchen_exercise_screen.dart';
 import '../../features/stimulation/proverbs_exercise_screen.dart';
 import '../../features/settings/accessibility_settings_screen.dart';
+import '../../features/settings/app_lock_settings_screen.dart';
 import '../../features/settings/supabase_settings_screen.dart';
 import '../../features/settings/report_email_settings_screen.dart';
 import '../../features/stimulation/weekly_report_screen.dart';
@@ -41,8 +54,16 @@ abstract final class AppRoutes {
   static const linkPatient = '/vincular';
   static const profile = '/perfil';
   static const accessibility = '/accesibilidad';
+  static const appLock = '/seguridad/bloqueo';
   static const supabaseSettings = '/configuracion/supabase';
   static const home = '/';
+  static const dailySession = '/hoy/sesion';
+  static const album = '/album';
+  static const dailyNotes = '/notas';
+  static const appointments = '/citas';
+  static const helpContact = '/ayuda';
+  static const careAlerts = '/avisos';
+  static const adherence = '/adherencia';
   static const stimulation = '/estimulacion';
   static const weeklyReport = '/estimulacion/informe';
   static const memoryGame = '/estimulacion/memoria';
@@ -65,8 +86,19 @@ abstract final class AppRoutes {
   static const medication = '/rutinas/medicacion';
   static const manageCare = '/rutinas/gestionar';
   static const caregiver = '/rutinas/cuidador';
+  static const hydration = '/hidratacion';
+  static const mood = '/animo';
+  static const sleep = '/sueno';
+  static const errands = '/encargos';
+  static const familyChat = '/chat-familiar';
 
-  static const _publicRoutes = {login, register, supabaseSettings, accessibility};
+  static const _publicRoutes = {
+    login,
+    register,
+    supabaseSettings,
+    accessibility,
+    appLock,
+  };
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -107,7 +139,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       final hasSession = auth.value?.session != null;
       final hasProfile = auth.value?.profile != null;
 
-      if (hasSession && hasProfile && isAuthRoute && location != AppRoutes.accessibility) {
+      if (hasSession &&
+          hasProfile &&
+          isAuthRoute &&
+          location != AppRoutes.accessibility &&
+          location != AppRoutes.appLock) {
         return AppRoutes.home;
       }
 
@@ -135,6 +171,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AccessibilitySettingsScreen(),
       ),
       GoRoute(
+        path: AppRoutes.appLock,
+        builder: (context, state) => const AppLockSettingsScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.supabaseSettings,
         builder: (context, state) => const SupabaseSettingsScreen(),
       ),
@@ -145,6 +185,34 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.home,
         builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.dailySession,
+        builder: (context, state) => const DailySessionScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.album,
+        builder: (context, state) => const ReminiscenceAlbumScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.dailyNotes,
+        builder: (context, state) => const DailyNotesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.appointments,
+        builder: (context, state) => const AppointmentsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.helpContact,
+        builder: (context, state) => const HelpContactScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.careAlerts,
+        builder: (context, state) => const CareAlertsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.adherence,
+        builder: (context, state) => const AdherenceScreen(),
       ),
       GoRoute(
         path: AppRoutes.stimulation,
@@ -229,6 +297,26 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.caregiver,
         builder: (context, state) => const CaregiverDashboardScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.hydration,
+        builder: (context, state) => const HydrationScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.mood,
+        builder: (context, state) => const MoodScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.sleep,
+        builder: (context, state) => const SleepScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.errands,
+        builder: (context, state) => const ErrandsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.familyChat,
+        builder: (context, state) => const FamilyChatScreen(),
       ),
     ],
     errorBuilder: (context, state) {

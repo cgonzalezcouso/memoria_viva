@@ -32,5 +32,15 @@ final appStartupProvider = FutureProvider<void>((ref) async {
     debugPrint('Notificaciones no inicializadas: $error\n$stackTrace');
   }
 
+  try {
+    final accessibility =
+        await ref.read(localCareStorageProvider).loadAccessibilitySettings();
+    if (accessibility.readAloud) {
+      await ref.read(speechServiceProvider).initialize();
+    }
+  } catch (error, stackTrace) {
+    debugPrint('TTS no inicializado: $error\n$stackTrace');
+  }
+
   ref.invalidate(authControllerProvider);
 });

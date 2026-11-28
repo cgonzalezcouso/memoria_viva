@@ -1,10 +1,12 @@
 import 'package:uuid/uuid.dart';
 
-import '../constants/patient_ids.dart';
-import '../../config/env.dart';
 import '../../config/supabase_config.dart';
+import '../../shared/utils/calendar_utils.dart';
+import '../constants/patient_ids.dart';
 import '../models/routine_task.dart';
+import '../models/routine_template.dart';
 import 'local_care_storage.dart';
+import 'storage_mode.dart';
 
 class RoutineService {
   RoutineService(this._storage);
@@ -45,40 +47,130 @@ class RoutineService {
     ),
   ];
 
-  String _todayKey() {
-    final today = DateTime.now();
-    return '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
-  }
+  Future<List<RoutineTemplate>> fetchTemplates({
+    required String patientId,
+  }) async {
+    if (patientId == PatientIds.unlinked) return const [];
 
-  Future<List<RoutineTask>> fetchTodayTasks({required String patientId}) async {
-    final dateKey = _todayKey();
-
-    if (!Env.isSupabaseConfigured || patientId == PatientIds.local) {
-      final stored = await _storage.loadRoutineTasks(patientId, dateKey);
-      final base = stored.isNotEmpty ? stored : _defaultTasks;
-      return base;
+    if (storesLocally(patientId)) {
+      final rows = await _storage.loadJsonMaps(_templateKey(PatientIds.local));
+      return rows.map(RoutineTemplate.fromJson).toList();
     }
 
     try {
       final response = await SupabaseConfig.client
-          .from('routine_tasks')
+          .from('routine_templates')
           .select()
           .eq('patient_id', patientId)
-          .eq('task_date', dateKey)
+          .eq('active', true)
           .order('scheduled_time');
 
-      final tasks = (response as List)
-          .map((item) => RoutineTask.fromJson(item as Map<String, dynamic>))
+      return (response as List)
+          .map((item) => RoutineTemplate.fromJson(item as Map<String, dynamic>))
           .toList();
-
-      if (tasks.isNotEmpty) {
-        return tasks;
-      }
     } catch (_) {
-      // Fallback local.
+      return const [];
+    }
+  }
+
+  Future<RoutineTemplate> addTemplate({
+    required String patientId,
+    required String title,
+    required String scheduledTime,
+    required List<int> daysOfWeek,
+    String? notes,
+  }) async {
+    if (patientId == PatientIds.unlinked) {
+      throw StateError('Vincula una persona antes de guardar la rutina.');
+    }
+    if (daysOfWeek.isEmpty) {
+      throw StateError('Elige al menos un día de la semana.');
     }
 
-    return _defaultTasks;
+    final days = [...daysOfWeek]..sort();
+    final template = RoutineTemplate(
+      id: _uuid.v4(),
+      patientId: storesLocally(patientId) ? PatientIds.local : patientId,
+      title: title.trim(),
+      scheduledTime: scheduledTime,
+      notes: notes?.trim(),
+      daysOfWeek: days,
+    );
+
+    final saved = storesLocally(patientId)
+        ? await _saveLocalTemplate(template)
+        : await _insertRemoteTemplate(template);
+
+    if (saved.daysOfWeek.contains(DateTime.now().weekday)) {
+      final dateKey = DateKeys.today();
+      final generated = await _isGenerated(patientId, dateKey);
+      if (generated) {
+        await _insertTask(
+          patientId: patientId,
+          dateKey: dateKey,
+          task: _taskFromTemplate(saved),
+        );
+      }
+    }
+
+    return saved;
+  }
+
+  Future<void> deleteTemplate({
+    required String patientId,
+    required String templateId,
+  }) async {
+    if (storesLocally(patientId)) {
+      final templates = await fetchTemplates(patientId: PatientIds.local);
+      await _storage.saveJsonMaps(
+        _templateKey(PatientIds.local),
+        templates
+            .where((item) => item.id != templateId)
+            .map((item) => item.toLocalJson())
+            .toList(),
+      );
+      return;
+    }
+
+    await SupabaseConfig.client
+        .from('routine_templates')
+        .delete()
+        .eq('id', templateId);
+  }
+
+  Future<List<RoutineTask>> fetchTodayTasks({required String patientId}) async {
+    if (patientId == PatientIds.unlinked) return const [];
+    final dateKey = DateKeys.today();
+
+    try {
+      final templates = await fetchTemplates(patientId: patientId);
+      final active = templates.where((item) => item.active).toList();
+      if (active.isEmpty) {
+        final stored = await _loadTasks(patientId, dateKey);
+        if (stored.isNotEmpty) return _sorted(stored);
+        return _defaultTasks;
+      }
+
+      final generated = await _isGenerated(patientId, dateKey);
+      if (!generated) {
+        final weekday = DateTime.now().weekday;
+        for (final template in active) {
+          if (!template.daysOfWeek.contains(weekday)) continue;
+          await _insertTask(
+            patientId: patientId,
+            dateKey: dateKey,
+            task: _taskFromTemplate(template),
+          );
+        }
+        await _markGenerated(patientId, dateKey);
+      }
+
+      return _sorted(await _loadTasks(patientId, dateKey));
+    } catch (_) {
+      final stored = await _loadTasks(patientId, dateKey);
+      if (stored.isNotEmpty) return _sorted(stored);
+      return _defaultTasks;
+    }
   }
 
   Future<void> toggleTask({
@@ -86,17 +178,19 @@ class RoutineService {
     required String taskId,
     required bool isCompleted,
   }) async {
-    if (!Env.isSupabaseConfigured || patientId == PatientIds.local) {
-      final dateKey = _todayKey();
-      final tasks = await _storage.loadRoutineTasks(patientId, dateKey);
+    final dateKey = DateKeys.today();
+
+    if (storesLocally(patientId)) {
+      final tasks = await _storage.loadRoutineTasks(PatientIds.local, dateKey);
       final base = tasks.isNotEmpty ? tasks : List<RoutineTask>.from(_defaultTasks);
       final updated = base
           .map(
-            (task) =>
-                task.id == taskId ? task.copyWith(isCompleted: isCompleted) : task,
+            (task) => task.id == taskId
+                ? task.copyWith(isCompleted: isCompleted)
+                : task,
           )
           .toList();
-      await _storage.saveRoutineTasks(patientId, dateKey, updated);
+      await _saveLocalTasks(dateKey, updated);
       return;
     }
 
@@ -116,7 +210,7 @@ class RoutineService {
     required String scheduledTime,
     String? notes,
   }) async {
-    final dateKey = _todayKey();
+    final dateKey = DateKeys.today();
     final task = RoutineTask(
       id: _uuid.v4(),
       title: title.trim(),
@@ -125,40 +219,149 @@ class RoutineService {
       notes: notes?.trim(),
     );
 
-    if (!Env.isSupabaseConfigured || patientId == PatientIds.local) {
-      final existing = await fetchTodayTasks(patientId: patientId);
-      final updated = [...existing, task]..sort(
-          (a, b) => a.scheduledTime.compareTo(b.scheduledTime),
-        );
-      await _storage.saveRoutineTasks(patientId, dateKey, updated);
-      return task;
-    }
-
-    final response = await SupabaseConfig.client
-        .from('routine_tasks')
-        .insert(task.toInsertJson(patientId: patientId, taskDate: dateKey))
-        .select()
-        .single();
-
-    return RoutineTask.fromJson(response);
+    await _insertTask(patientId: patientId, dateKey: dateKey, task: task);
+    return task;
   }
 
   Future<void> deleteTask({
     required String patientId,
     required String taskId,
   }) async {
-    final dateKey = _todayKey();
+    final dateKey = DateKeys.today();
 
-    if (!Env.isSupabaseConfigured || patientId == PatientIds.local) {
-      final existing = await fetchTodayTasks(patientId: patientId);
-      final updated = existing.where((task) => task.id != taskId).toList();
-      await _storage.saveRoutineTasks(patientId, dateKey, updated);
+    if (storesLocally(patientId)) {
+      final existing = await _loadTasks(patientId, dateKey);
+      await _saveLocalTasks(
+        dateKey,
+        existing.where((task) => task.id != taskId).toList(),
+      );
       return;
     }
 
-    await SupabaseConfig.client
-        .from('routine_tasks')
-        .delete()
-        .eq('id', taskId);
+    await SupabaseConfig.client.from('routine_tasks').delete().eq('id', taskId);
   }
+
+  RoutineTask _taskFromTemplate(RoutineTemplate template) {
+    return RoutineTask(
+      id: _uuid.v4(),
+      title: template.title,
+      scheduledTime: template.scheduledTime,
+      isCompleted: false,
+      notes: template.notes,
+      templateId: template.id,
+    );
+  }
+
+  Future<RoutineTemplate> _saveLocalTemplate(RoutineTemplate template) async {
+    final templates = await fetchTemplates(patientId: PatientIds.local);
+    await _storage.saveJsonMaps(
+      _templateKey(PatientIds.local),
+      [...templates, template].map((item) => item.toLocalJson()).toList(),
+    );
+    return template;
+  }
+
+  Future<RoutineTemplate> _insertRemoteTemplate(RoutineTemplate template) async {
+    final response = await SupabaseConfig.client
+        .from('routine_templates')
+        .insert(template.toInsertJson())
+        .select()
+        .single();
+    return RoutineTemplate.fromJson(response);
+  }
+
+  Future<void> _insertTask({
+    required String patientId,
+    required String dateKey,
+    required RoutineTask task,
+  }) async {
+    if (storesLocally(patientId)) {
+      final existing = await _loadTasks(patientId, dateKey);
+      if (task.templateId != null &&
+          existing.any((item) => item.templateId == task.templateId)) {
+        return;
+      }
+      final updated = [...existing, task]..sort(
+          (a, b) => a.scheduledTime.compareTo(b.scheduledTime),
+        );
+      await _saveLocalTasks(dateKey, updated);
+      return;
+    }
+
+    try {
+      await SupabaseConfig.client.from('routine_tasks').insert(
+            task.toInsertJson(patientId: patientId, taskDate: dateKey),
+          );
+    } catch (error) {
+      if (isDuplicateError(error)) return;
+      rethrow;
+    }
+  }
+
+  Future<List<RoutineTask>> _loadTasks(String patientId, String dateKey) async {
+    if (storesLocally(patientId)) {
+      return _storage.loadRoutineTasks(PatientIds.local, dateKey);
+    }
+
+    final response = await SupabaseConfig.client
+        .from('routine_tasks')
+        .select()
+        .eq('patient_id', patientId)
+        .eq('task_date', dateKey)
+        .order('scheduled_time');
+
+    return (response as List)
+        .map((item) => RoutineTask.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> _saveLocalTasks(
+    String dateKey,
+    List<RoutineTask> tasks,
+  ) {
+    return _storage.saveRoutineTasks(PatientIds.local, dateKey, tasks);
+  }
+
+  Future<bool> _isGenerated(String patientId, String dateKey) async {
+    if (storesLocally(patientId)) {
+      return _storage.loadFlag(_generatedKey(PatientIds.local, dateKey));
+    }
+
+    final response = await SupabaseConfig.client
+        .from('routine_day_generations')
+        .select('task_date')
+        .eq('patient_id', patientId)
+        .eq('task_date', dateKey);
+
+    return (response as List).isNotEmpty;
+  }
+
+  Future<void> _markGenerated(String patientId, String dateKey) async {
+    if (storesLocally(patientId)) {
+      await _storage.saveFlag(_generatedKey(PatientIds.local, dateKey), true);
+      return;
+    }
+
+    try {
+      await SupabaseConfig.client.from('routine_day_generations').insert({
+        'patient_id': patientId,
+        'task_date': dateKey,
+      });
+    } catch (error) {
+      if (isDuplicateError(error)) return;
+      rethrow;
+    }
+  }
+
+  List<RoutineTask> _sorted(List<RoutineTask> tasks) {
+    final copy = [...tasks]..sort(
+        (a, b) => a.scheduledTime.compareTo(b.scheduledTime),
+      );
+    return copy;
+  }
+
+  String _templateKey(String patientId) => 'routine_templates:$patientId';
+
+  String _generatedKey(String patientId, String dateKey) =>
+      'routine_generated:$patientId:$dateKey';
 }

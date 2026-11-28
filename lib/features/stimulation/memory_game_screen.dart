@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/activity_difficulty_config.dart';
 import '../../core/models/cognitive_activity_type.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -66,8 +68,19 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
         _completed = _matched.length == _cards.length;
       });
 
+      if (mounted) {
+        await AccessibilityFeedback.notifyAnswer(context, ref, correct: isMatch);
+      }
+
       if (_completed) {
         await _saveSession();
+        if (mounted) {
+          await AccessibilityFeedback.announce(
+            context,
+            ref,
+            '¡Muy bien! Completaste el juego.',
+          );
+        }
       }
     }
   }
@@ -100,6 +113,9 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
     });
 
     final theme = Theme.of(context);
+    final speakText = _completed
+        ? '¡Muy bien! Completaste el juego.'
+        : 'Encuentra las parejas. Movimientos: $_moves';
 
     return Scaffold(
       appBar: AppBar(
@@ -110,10 +126,9 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
+            SpeakOnAppear(text: speakText),
             Text(
-              _completed
-                  ? '¡Muy bien! Completaste el juego.'
-                  : 'Encuentra las parejas. Movimientos: $_moves',
+              speakText,
               style: theme.textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),

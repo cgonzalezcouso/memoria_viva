@@ -7,6 +7,8 @@ import '../../core/config/activity_difficulty_config.dart';
 import '../../core/models/cognitive_activity_type.dart';
 import '../../core/models/cognitive_difficulty.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -189,12 +191,23 @@ class _ProverbsExerciseScreenState extends ConsumerState<ProverbsExerciseScreen>
         _score += ActivityDifficultyConfig.pointsPerRound(_gameRounds.length);
       }
     });
+
+    if (mounted) {
+      await AccessibilityFeedback.notifyAnswer(context, ref, correct: isCorrect);
+    }
   }
 
   Future<void> _nextStep() async {
     if (_index == _gameRounds.length - 1) {
       final difficulty = ref.read(cognitiveDifficultyProvider);
       setState(() => _finished = true);
+      if (mounted) {
+        await AccessibilityFeedback.announce(
+          context,
+          ref,
+          '¡Ejercicio completado! Puntuación: ${min(_score, 100)}',
+        );
+      }
       await saveCognitiveSession(
         ref,
         activityType: CognitiveActivityType.refranes,
@@ -319,6 +332,9 @@ class _ProverbsExerciseScreenState extends ConsumerState<ProverbsExerciseScreen>
                 textAlign: TextAlign.center,
               ),
               const Spacer(),
+              SpeakOnAppear(
+                text: 'Completa el refrán: ${currentRound.beginning}',
+              ),
               // Prompt container
               Card(
                 elevation: 0,

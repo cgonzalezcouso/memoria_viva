@@ -11,6 +11,8 @@ class DifficultySelectorCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(cognitiveDifficultyProvider);
+    final adaptiveOn = ref.watch(adaptiveDifficultyEnabledProvider);
+    final suggestion = ref.watch(adaptiveDifficultySuggestionProvider);
     final theme = Theme.of(context);
 
     return Card(
@@ -29,6 +31,46 @@ class DifficultySelectorCard extends ConsumerWidget {
               'Se aplicará a todas las actividades.',
               style: theme.textTheme.bodyMedium,
             ),
+            const SizedBox(height: 12),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Ajuste automático'),
+              subtitle: const Text(
+                'Sugiere subir o bajar el nivel según las últimas sesiones.',
+              ),
+              value: adaptiveOn,
+              onChanged: (value) => ref
+                  .read(adaptiveDifficultyEnabledProvider.notifier)
+                  .setEnabled(value),
+            ),
+            if (suggestion != null) ...[
+              const SizedBox(height: 8),
+              Material(
+                color: theme.colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(suggestion.reason),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton.tonal(
+                          onPressed: () => ref
+                              .read(cognitiveDifficultyProvider.notifier)
+                              .applySuggestion(suggestion),
+                          child: Text(
+                            'Usar nivel ${suggestion.recommended.label}',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             ...CognitiveDifficulty.values.map((level) {
               final isSelected = level == selected;

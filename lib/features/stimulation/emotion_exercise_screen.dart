@@ -7,6 +7,9 @@ import '../../core/config/activity_difficulty_config.dart';
 import '../../core/models/cognitive_activity_type.dart';
 import '../../core/models/cognitive_difficulty.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/accessible_option_button.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -98,8 +101,13 @@ class _EmotionExerciseScreenState extends ConsumerState<EmotionExerciseScreen> {
   Future<void> _answer(String option) async {
     if (_finished) return;
     final difficulty = ref.read(cognitiveDifficultyProvider);
-    if (option == _questions[_index].correct) {
+    final correct = option == _questions[_index].correct;
+    if (correct) {
       _score += ActivityDifficultyConfig.pointsPerRound(_questions.length);
+    }
+
+    if (mounted) {
+      await AccessibilityFeedback.notifyAnswer(context, ref, correct: correct);
     }
 
     if (_index == _questions.length - 1) {
@@ -153,6 +161,7 @@ class _EmotionExerciseScreenState extends ConsumerState<EmotionExerciseScreen> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
+          const SpeakOnAppear(text: '¿Qué emoción muestra esta cara?'),
           Text(
             '¿Qué emoción muestra esta cara?',
             style: theme.textTheme.titleLarge,
@@ -166,12 +175,10 @@ class _EmotionExerciseScreenState extends ConsumerState<EmotionExerciseScreen> {
           ),
           const SizedBox(height: 24),
           ...q.options.map(
-            (option) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: ElevatedButton(
-                onPressed: _finished ? null : () => _answer(option),
-                child: Text(option),
-              ),
+            (option) => AccessibleOptionButton(
+              label: option,
+              onPressed: _finished ? null : () => _answer(option),
+              enabled: !_finished,
             ),
           ),
           if (_finished) ...[

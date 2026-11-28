@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeadersFor, isOriginAllowed } from "../_shared/cors.ts";
 import {
   buildReportHtml,
   buildWeeklyReport,
@@ -7,28 +8,37 @@ import {
   sendReportEmail,
 } from "../_shared/report_builder.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-cron-secret",
-};
-
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req);
+
   if (req.method === "OPTIONS") {
+    if (!isOriginAllowed(req)) {
+      return new Response("Forbidden", { status: 403, headers: corsHeaders });
+    }
     return new Response("ok", { headers: corsHeaders });
   }
 
+  // El cron no debe invocarse desde un navegador.
+  if (!isOriginAllowed(req) || req.headers.get("Origin")) {
+    return jsonResponse({ error: "Origen no permitido" }, 403, corsHeaders);
+  }
+
   try {
+    // Fail-closed: sin CRON_SECRET configurado, o secreto incorrecto → 401.
     const cronSecret = Deno.env.get("CRON_SECRET");
     const requestSecret = req.headers.get("x-cron-secret");
 
-    if (cronSecret && requestSecret !== cronSecret) {
-      return jsonResponse({ error: "Cron secret inválido" }, 401);
+    if (!cronSecret || requestSecret !== cronSecret) {
+      return jsonResponse({ error: "Cron secret inválido" }, 401, corsHeaders);
     }
 
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!serviceKey) {
-      return jsonResponse({ error: "SERVICE_ROLE_KEY no disponible" }, 503);
+      return jsonResponse(
+        { error: "SERVICE_ROLE_KEY no disponible" },
+        503,
+        corsHeaders,
+      );
     }
 
     const supabase = createClient(
@@ -42,7 +52,7 @@ Deno.serve(async (req: Request) => {
       .eq("auto_send_weekly", true);
 
     if (settingsError) {
-      return jsonResponse({ error: settingsError.message }, 500);
+      return jsonResponse({ error: settingsError.message }, 500, corsHeaders);
     }
 
     const { start, end } = getWeekBounds();
@@ -54,8 +64,14 @@ Deno.serve(async (req: Request) => {
         ? new Date(setting.last_sent_at)
         : null;
 
-      if (lastSent && (now.getTime() - lastSent.getTime()) < 6 * 24 * 60 * 60 * 1000) {
-        results.push({ patient_id: setting.patient_id, status: "skipped_recent" });
+      if (
+        lastSent &&
+        (now.getTime() - lastSent.getTime()) < 6 * 24 * 60 * 60 * 1000
+      ) {
+        results.push({
+          patient_id: setting.patient_id,
+          status: "skipped_recent",
+        });
         continue;
       }
 
@@ -73,18 +89,25 @@ Deno.serve(async (req: Request) => {
         .lt("completed_at", end.toISOString());
 
       if (sessionsError) {
-        results.push({ patient_id: setting.patient_id, status: "error_sessions" });
+        results.push({
+          patient_id: setting.patient_id,
+          status: "error_sessions",
+        });
         continue;
       }
 
       if (!sessions || sessions.length === 0) {
-        results.push({ patient_id: setting.patient_id, status: "skipped_no_data" });
+        results.push({
+          patient_id: setting.patient_id,
+          status: "skipped_no_data",
+        });
         continue;
       }
 
       const report = buildWeeklyReport(sessions);
       const patientName = profile?.full_name ?? "Usuario";
-      const periodLabel = `${report.weekStart.toLocaleDateString("es-ES")} – ${report.weekEnd.toLocaleDateString("es-ES")}`;
+      const periodLabel =
+        `${report.weekStart.toLocaleDateString("es-ES")} – ${report.weekEnd.toLocaleDateString("es-ES")}`;
       const html = buildReportHtml(patientName, report);
 
       try {
@@ -97,7 +120,10 @@ Deno.serve(async (req: Request) => {
 
         await supabase
           .from("report_email_settings")
-          .update({ last_sent_at: now.toISOString(), updated_at: now.toISOString() })
+          .update({
+            last_sent_at: now.toISOString(),
+            updated_at: now.toISOString(),
+          })
           .eq("patient_id", setting.patient_id);
 
         results.push({ patient_id: setting.patient_id, status: "sent" });
@@ -113,13 +139,17 @@ Deno.serve(async (req: Request) => {
       success: true,
       processed: results.length,
       results,
-    });
+    }, 200, corsHeaders);
   } catch (error) {
-    return jsonResponse({ error: String(error) }, 500);
+    return jsonResponse({ error: String(error) }, 500, corsHeaders);
   }
 });
 
-function jsonResponse(body: unknown, status = 200) {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  corsHeaders: Record<string, string> = {},
+) {
   return new Response(JSON.stringify(body), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
     status,

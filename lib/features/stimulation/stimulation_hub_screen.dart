@@ -32,6 +32,13 @@ class StimulationHubScreen extends StatelessWidget {
           const SizedBox(height: 20),
           const DifficultySelectorCard(),
           const SizedBox(height: 24),
+          AccessibleCard(
+            icon: Icons.wb_sunny_outlined,
+            title: 'Sesión de hoy',
+            subtitle: 'Una actividad elegida para ti, sin tener que decidir.',
+            onTap: () => context.push(AppRoutes.dailySession),
+          ),
+          const SizedBox(height: 24),
           Text(
             'Ejercicios generales',
             style: Theme.of(context).textTheme.titleMedium,

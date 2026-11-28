@@ -208,8 +208,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     validator: (value) {
-                      if (value == null || value.length < 6) {
-                        return 'Mínimo 6 caracteres';
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Introduce tu contraseña';
                       }
                       return null;
                     },

@@ -5,6 +5,7 @@ class RoutineTask {
     required this.scheduledTime,
     required this.isCompleted,
     this.notes,
+    this.templateId,
   });
 
   final String id;
@@ -12,6 +13,7 @@ class RoutineTask {
   final String scheduledTime;
   final bool isCompleted;
   final String? notes;
+  final String? templateId;
 
   RoutineTask copyWith({
     String? title,
@@ -25,6 +27,7 @@ class RoutineTask {
       scheduledTime: scheduledTime ?? this.scheduledTime,
       isCompleted: isCompleted ?? this.isCompleted,
       notes: notes ?? this.notes,
+      templateId: templateId,
     );
   }
 
@@ -35,6 +38,7 @@ class RoutineTask {
       scheduledTime: json['scheduled_time'] as String,
       isCompleted: json['is_completed'] as bool? ?? false,
       notes: json['notes'] as String?,
+      templateId: json['template_id'] as String?,
     );
   }
 
@@ -49,6 +53,7 @@ class RoutineTask {
       'notes': notes,
       'is_completed': isCompleted,
       'task_date': taskDate,
+      if (templateId != null) 'template_id': templateId,
     };
   }
 }

@@ -6,7 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/activity_difficulty_config.dart';
 import '../../core/models/cognitive_activity_type.dart';
 import '../../core/models/cognitive_difficulty.dart';
+import '../../core/providers/accessibility_providers.dart';
 import '../../core/providers/cognitive_difficulty_provider.dart';
+import '../../core/services/accessibility_feedback.dart';
+import '../../shared/widgets/accessible_option_button.dart';
+import '../../shared/widgets/speak_on_appear.dart';
 import 'cognitive_session_helper.dart';
 import 'widgets/difficulty_selector_card.dart';
 
@@ -193,11 +197,23 @@ class _SequenceExerciseScreenState extends ConsumerState<SequenceExerciseScreen>
 
     if (_selected.length < _task.steps.length) return;
 
-    if (_listsEqual(_selected, _task.steps)) {
+    final correct = _listsEqual(_selected, _task.steps);
+    if (correct) {
       _score += ActivityDifficultyConfig.pointsPerRound(_tasks.length);
     }
 
+    if (mounted) {
+      await AccessibilityFeedback.notifyAnswer(context, ref, correct: correct);
+    }
+
     if (_index >= _tasks.length - 1) {
+      if (mounted) {
+        await AccessibilityFeedback.announce(
+          context,
+          ref,
+          'Sesión completada. Puntuación: ${min(_score, 100)}',
+        );
+      }
       setState(() => _finished = true);
       await saveCognitiveSession(
         ref,
@@ -211,7 +227,11 @@ class _SequenceExerciseScreenState extends ConsumerState<SequenceExerciseScreen>
       return;
     }
 
-    await Future<void>.delayed(const Duration(milliseconds: 800));
+    final reduceMotion =
+        ref.read(accessibilitySettingsProvider).value?.reduceMotion ?? false;
+    await Future<void>.delayed(
+      Duration(milliseconds: reduceMotion ? 200 : 800),
+    );
     if (!mounted) return;
     setState(() {
       _index++;
@@ -245,6 +265,8 @@ class _SequenceExerciseScreenState extends ConsumerState<SequenceExerciseScreen>
     });
 
     final theme = Theme.of(context);
+    final speakText =
+        '${_task.title}. Toca los pasos en el orden correcto';
 
     return Scaffold(
       appBar: AppBar(
@@ -264,6 +286,7 @@ class _SequenceExerciseScreenState extends ConsumerState<SequenceExerciseScreen>
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
+            SpeakOnAppear(text: speakText),
             Text(
               _task.title,
               style: theme.textTheme.headlineMedium,
@@ -298,14 +321,12 @@ class _SequenceExerciseScreenState extends ConsumerState<SequenceExerciseScreen>
               child: ListView(
                 children: _shuffled
                     .map(
-                      (step) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: ElevatedButton(
-                          onPressed: _finished || _selected.contains(step)
-                              ? null
-                              : () => _selectStep(step),
-                          child: Text(step),
-                        ),
+                      (step) => AccessibleOptionButton(
+                        label: step,
+                        onPressed: _finished || _selected.contains(step)
+                            ? null
+                            : () => _selectStep(step),
+                        enabled: !_finished && !_selected.contains(step),
                       ),
                     )
                     .toList(),

@@ -79,32 +79,10 @@ class AuthService {
       if (error.code != 'PGRST202') {
         rethrow;
       }
-      // RPC no desplegada: continuar con inserción desde el cliente.
+      // RPC no desplegada: el trigger de auth debería haber creado el perfil.
     }
 
-    final metadata = user.userMetadata ?? const <String, dynamic>{};
-    final rawName = (metadata['full_name'] as String?)?.trim();
-    final fullName = rawName != null && rawName.isNotEmpty
-        ? rawName
-        : (user.email?.split('@').first ?? 'Usuario');
-    final role = UserRole.fromValue(metadata['role'] as String? ?? 'persona');
-
-    final profile = UserProfile(
-      id: userId,
-      fullName: fullName,
-      role: role,
-      createdAt: DateTime.now(),
-    );
-
-    try {
-      await client.from('profiles').insert(profile.toInsertJson());
-      return profile;
-    } on PostgrestException catch (error) {
-      if (error.code == '23505') {
-        return fetchProfile(userId);
-      }
-      rethrow;
-    }
+    return fetchProfile(userId);
   }
 
   Future<UserProfile> signUp({
@@ -132,23 +110,16 @@ class AuthService {
       throw AuthFailure('No se pudo crear la cuenta.');
     }
 
-    final profile = UserProfile(
+    final ensured = await ensureProfile(user.id);
+    if (ensured != null) return ensured;
+
+    // El trigger / RPC aún no están disponibles: perfil local provisional.
+    return UserProfile(
       id: user.id,
       fullName: fullName.trim(),
       role: role,
       createdAt: DateTime.now(),
     );
-
-    try {
-      await client.from('profiles').insert(profile.toInsertJson());
-    } catch (_) {
-      // El trigger puede haber creado el perfil antes que el cliente.
-    }
-
-    final ensured = await ensureProfile(user.id);
-    if (ensured != null) return ensured;
-
-    return profile;
   }
 
   Future<UserProfile> signIn({
@@ -183,6 +154,16 @@ class AuthService {
   Future<void> signOut() async {
     final client = _client;
     if (client == null) return;
+
+    // Invalida códigos de vinculación activos antes de cerrar sesión.
+    try {
+      await client.rpc('invalidate_my_link_codes').timeout(
+            const Duration(seconds: 5),
+          );
+    } catch (_) {
+      // Si falla (sin red / RPC no desplegada), seguimos con el logout.
+    }
+
     try {
       await client.auth.signOut().timeout(const Duration(seconds: 8));
     } catch (_) {
@@ -191,43 +172,80 @@ class AuthService {
     }
   }
 
-  Future<void> linkPatient({
-    required String caregiverId,
-    required String patientId,
-  }) async {
+  /// Genera un código de 8 caracteres, un solo uso, válido [minutes] minutos.
+  Future<LinkCode> createLinkCode({int minutes = 30}) async {
     final client = _client;
     if (client == null) {
       throw AuthFailure('Supabase no está configurado.');
     }
 
-    if (caregiverId == patientId) {
-      throw AuthFailure('No puedes vincularte contigo mismo.');
+    try {
+      final response = await client.rpc(
+        'create_my_link_code',
+        params: {'p_minutes': minutes},
+      );
+
+      Map<String, dynamic>? row;
+      if (response is List && response.isNotEmpty) {
+        final first = response.first;
+        if (first is Map<String, dynamic>) row = first;
+      } else if (response is Map<String, dynamic>) {
+        row = response;
+      }
+
+      final code = row?['code'] as String?;
+      final expiresRaw = row?['expires_at'];
+      if (code == null || expiresRaw == null) {
+        throw AuthFailure('No se pudo generar el código.');
+      }
+
+      return LinkCode(
+        code: code,
+        expiresAt: DateTime.parse(expiresRaw.toString()),
+      );
+    } on PostgrestException catch (error) {
+      throw AuthFailure(error.message);
+    }
+  }
+
+  /// Vincula al cuidador actual usando un código temporal (no el UUID).
+  Future<void> linkPatientWithCode(String rawCode) async {
+    final client = _client;
+    if (client == null) {
+      throw AuthFailure('Supabase no está configurado.');
     }
 
-    final patient = await client
-        .from('profiles')
-        .select('id, role')
-        .eq('id', patientId)
-        .maybeSingle();
-
-    if (patient == null) {
-      throw AuthFailure('No se encontró una persona con ese código.');
-    }
-
-    if (patient['role'] != UserRole.patient.value) {
-      throw AuthFailure('El código pertenece a un cuidador, no a una persona.');
+    final code = rawCode.trim().toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+    if (code.length != 8) {
+      throw AuthFailure('El código debe tener 8 caracteres.');
     }
 
     try {
-      await client.from('patient_caregiver_links').insert({
-        'patient_id': patientId,
-        'caregiver_id': caregiverId,
-      });
+      await client.rpc('redeem_link_code', params: {'p_code': code});
     } on PostgrestException catch (error) {
-      if (error.code == '23505') {
+      final message = error.message.toLowerCase();
+      if (message.contains('ya fue utilizado') ||
+          message.contains('ya utilizado')) {
+        throw AuthFailure('Este código ya fue utilizado.');
+      }
+      if (message.contains('caducado') || message.contains('no válido')) {
+        throw AuthFailure('Código no válido o caducado.');
+      }
+      if (message.contains('ya está vinculada')) {
         throw AuthFailure('Esta persona ya está vinculada.');
       }
-      rethrow;
+      if (message.contains('máximo de 3') || message.contains('maximo de 3')) {
+        throw AuthFailure(
+          'Esta persona ya tiene el máximo de 3 cuidadores vinculados.',
+        );
+      }
+      if (message.contains('contigo mismo')) {
+        throw AuthFailure('No puedes vincularte contigo mismo.');
+      }
+      if (message.contains('solo cuidadores')) {
+        throw AuthFailure('Solo los cuidadores pueden vincular personas.');
+      }
+      throw AuthFailure(error.message);
     }
   }
 
@@ -235,37 +253,81 @@ class AuthService {
     final client = _client;
     if (client == null) return const [];
 
+    final links = await client
+        .from('patient_caregiver_links')
+        .select('patient_id')
+        .eq('caregiver_id', caregiverId);
+
+    final patientIds = (links as List)
+        .map((link) => link['patient_id'] as String)
+        .toList();
+
+    if (patientIds.isEmpty) return const [];
+
+    final profiles = await client
+        .from('profiles')
+        .select()
+        .inFilter('id', patientIds);
+
+    return (profiles as List)
+        .map((item) => UserProfile.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<UserProfile>> fetchLinkedCaregivers(String patientId) async {
+    final client = _client;
+    if (client == null) return const [];
+
+    final links = await client
+        .from('patient_caregiver_links')
+        .select('caregiver_id')
+        .eq('patient_id', patientId);
+
+    final caregiverIds = (links as List)
+        .map((link) => link['caregiver_id'] as String)
+        .toList();
+
+    if (caregiverIds.isEmpty) return const [];
+
+    final profiles = await client
+        .from('profiles')
+        .select()
+        .inFilter('id', caregiverIds);
+
+    return (profiles as List)
+        .map((item) => UserProfile.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> unlinkCaregiver({
+    required String patientId,
+    required String caregiverId,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      throw AuthFailure('Supabase no está configurado.');
+    }
+
     try {
-      print('--- fetchLinkedPatients: caregiverId=$caregiverId ---');
-      final links = await client
+      await client
           .from('patient_caregiver_links')
-          .select('patient_id')
+          .delete()
+          .eq('patient_id', patientId)
           .eq('caregiver_id', caregiverId);
-
-      print('links query result: $links');
-
-      final patientIds = (links as List)
-          .map((link) => link['patient_id'] as String)
-          .toList();
-
-      print('patientIds: $patientIds');
-      if (patientIds.isEmpty) return const [];
-
-      final profiles = await client
-          .from('profiles')
-          .select()
-          .inFilter('id', patientIds);
-
-      print('profiles query result: $profiles');
-
-      return (profiles as List)
-          .map((item) => UserProfile.fromJson(item as Map<String, dynamic>))
-          .toList();
-    } catch (e, stack) {
-      print('Error in fetchLinkedPatients: $e\n$stack');
-      rethrow;
+    } on PostgrestException catch (error) {
+      throw AuthFailure(error.message);
     }
   }
+}
+
+class LinkCode {
+  const LinkCode({
+    required this.code,
+    required this.expiresAt,
+  });
+
+  final String code;
+  final DateTime expiresAt;
 }
 
 class AuthState {

@@ -22,6 +22,7 @@ class EmailReportService {
 
   Future<void> sendWeeklyReport({
     required WeeklyCognitiveReport report,
+    required String patientId,
     required String recipientEmail,
     String? patientName,
   }) async {
@@ -37,6 +38,10 @@ class EmailReportService {
       throw EmailReportFailure('Correo de destino no válido.');
     }
 
+    if (patientId.trim().isEmpty) {
+      throw EmailReportFailure('Falta la persona del informe.');
+    }
+
     final pdfBytes = await _pdfService.buildWeeklyReportPdf(
       report: report,
       patientName: patientName,
@@ -49,6 +54,7 @@ class EmailReportService {
     final response = await SupabaseConfig.client.functions.invoke(
       'send-weekly-report',
       body: {
+        'patient_id': patientId.trim(),
         'recipient_email': email,
         'patient_name': patientName ?? 'Usuario',
         'period_label': periodLabel,

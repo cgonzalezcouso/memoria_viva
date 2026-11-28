@@ -68,5 +68,17 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>NSFaceIDUsageDescription</key>
+		<string>Memoria Viva usa Face ID para desbloquear la aplicación de forma segura.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Memoria Viva usa la galería para añadir fotos al álbum de recuerdos familiares.</string>
+		<key>LSApplicationQueriesSchemes</key>
+		<array>
+			<string>tel</string>
+			<string>sms</string>
+			<string>whatsapp</string>
+			<string>https</string>
+			<string>http</string>
+		</array>
 	</dict>
 </plist>

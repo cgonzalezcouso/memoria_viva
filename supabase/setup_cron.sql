@@ -5,8 +5,9 @@
 --      ('supabase_url', 'https://TU_PROYECTO.supabase.co'),
 --      ('cron_secret', 'genera-un-secreto-aleatorio-largo');
 --
--- 2. Configurar el mismo cron_secret en Edge Function secrets:
+-- 2. Configurar el mismo cron_secret en Edge Function secrets (OBLIGATORIO):
 --    supabase secrets set CRON_SECRET=genera-un-secreto-aleatorio-largo
+--    Sin CRON_SECRET la función cron-weekly-reports responde 401 (fail-closed).
 --
 -- 3. Desplegar: supabase functions deploy cron-weekly-reports
 --

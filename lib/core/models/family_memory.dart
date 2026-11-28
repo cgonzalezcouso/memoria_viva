@@ -6,6 +6,7 @@ class FamilyMemory {
     required this.relationship,
     required this.emoji,
     this.photoUrl,
+    this.story,
     this.active = true,
   });
 
@@ -15,7 +16,21 @@ class FamilyMemory {
   final String relationship;
   final String emoji;
   final String? photoUrl;
+  final String? story;
   final bool active;
+
+  FamilyMemory withStory({String? story, String? photoUrl}) {
+    return FamilyMemory(
+      id: id,
+      patientId: patientId,
+      displayName: displayName,
+      relationship: relationship,
+      emoji: emoji,
+      photoUrl: photoUrl,
+      story: story,
+      active: active,
+    );
+  }
 
   factory FamilyMemory.fromJson(Map<String, dynamic> json) {
     return FamilyMemory(
@@ -25,6 +40,7 @@ class FamilyMemory {
       relationship: json['relationship'] as String,
       emoji: json['emoji'] as String? ?? '👤',
       photoUrl: json['photo_url'] as String?,
+      story: json['story'] as String?,
       active: json['active'] as bool? ?? true,
     );
   }
@@ -36,6 +52,7 @@ class FamilyMemory {
       'relationship': relationship,
       'emoji': emoji,
       'photo_url': photoUrl,
+      'story': story,
       'active': active,
     };
   }
@@ -48,6 +65,7 @@ class FamilyMemory {
       'relationship': relationship,
       'emoji': emoji,
       'photo_url': photoUrl,
+      'story': story,
       'active': active,
     };
   }

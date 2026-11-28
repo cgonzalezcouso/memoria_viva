@@ -86,41 +86,77 @@ class MedicationService {
     required String scheduledTime,
     String? instructions,
   }) async {
-    final medication = Medication(
-      id: _uuid.v4(),
+    final created = await addMedicationDoses(
       patientId: patientId,
-      name: name.trim(),
-      scheduledTime: scheduledTime,
-      instructions: instructions?.trim(),
+      name: name,
+      scheduledTimes: [scheduledTime],
+      instructions: instructions,
     );
+    return created.first;
+  }
 
+  /// Crea una fila por cada hora (misma medicación, varias tomas).
+  Future<List<Medication>> addMedicationDoses({
+    required String patientId,
+    required String name,
+    required List<String> scheduledTimes,
+    String? instructions,
+  }) async {
     if (patientId == PatientIds.unlinked) {
       throw StateError('Vincula una persona antes de añadir medicación.');
     }
 
-    if (!Env.isSupabaseConfigured || patientId == PatientIds.local) {
-      final localMedication = Medication(
-        id: medication.id,
-        patientId: PatientIds.local,
-        name: medication.name,
-        scheduledTime: medication.scheduledTime,
-        instructions: medication.instructions,
-      );
-      final all = await fetchAllMedications(patientId: PatientIds.local);
-      await _storage.saveMedications(
-        PatientIds.local,
-        [...all, localMedication],
-      );
-      return localMedication;
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) {
+      throw StateError('Indica el nombre del medicamento.');
     }
 
-    final response = await SupabaseConfig.client
-        .from('medications')
-        .insert(medication.toInsertJson())
-        .select()
-        .single();
+    final times = [
+      for (final time in scheduledTimes)
+        if (time.trim().isNotEmpty) time.trim(),
+    ]..sort();
+    if (times.isEmpty) {
+      throw StateError('Elige al menos una hora.');
+    }
 
-    return Medication.fromJson(response);
+    final uniqueTimes = <String>{...times}.toList()..sort();
+    final created = <Medication>[];
+
+    for (final time in uniqueTimes) {
+      final medication = Medication(
+        id: _uuid.v4(),
+        patientId: patientId,
+        name: trimmedName,
+        scheduledTime: time,
+        instructions: instructions?.trim(),
+      );
+
+      if (!Env.isSupabaseConfigured || patientId == PatientIds.local) {
+        final localMedication = Medication(
+          id: medication.id,
+          patientId: PatientIds.local,
+          name: medication.name,
+          scheduledTime: medication.scheduledTime,
+          instructions: medication.instructions,
+        );
+        final all = await fetchAllMedications(patientId: PatientIds.local);
+        await _storage.saveMedications(
+          PatientIds.local,
+          [...all, localMedication],
+        );
+        created.add(localMedication);
+        continue;
+      }
+
+      final response = await SupabaseConfig.client
+          .from('medications')
+          .insert(medication.toInsertJson())
+          .select()
+          .single();
+      created.add(Medication.fromJson(response));
+    }
+
+    return created;
   }
 
   Future<void> updateMedication(Medication medication) async {

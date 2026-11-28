@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../shared/widgets/info_banner.dart';
+import 'widgets/medication_take_button.dart';
 
 class MedicationReminderScreen extends ConsumerWidget {
   const MedicationReminderScreen({super.key});
@@ -12,6 +13,7 @@ class MedicationReminderScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final medicationsAsync = ref.watch(medicationsProvider);
     final notificationsAsync = ref.watch(notificationsEnabledProvider);
+    final intakes = ref.watch(todayIntakesProvider).value ?? const [];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Medicación')),
@@ -59,6 +61,7 @@ class MedicationReminderScreen extends ConsumerWidget {
                 await notificationService.setRemindersEnabled(value);
                 ref.invalidate(notificationsEnabledProvider);
                 ref.invalidate(medicationsProvider);
+                ref.invalidate(scheduledRemindersProvider);
               },
             ),
           ),
@@ -110,6 +113,11 @@ class MedicationReminderScreen extends ConsumerWidget {
                                   style: theme.textTheme.bodyLarge,
                                 ),
                               ],
+                              const SizedBox(height: 16),
+                              MedicationTakeButton(
+                                medication: med,
+                                intake: intakeFor(intakes, med.id),
+                              ),
                             ],
                           ),
                         ),

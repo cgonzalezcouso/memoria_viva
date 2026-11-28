@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:image_picker/image_picker.dart';
+
+import '../../core/models/family_memory.dart';
+import '../../core/models/routine_template.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/auth_providers.dart';
 import '../../shared/utils/time_picker_utils.dart';
@@ -60,6 +64,8 @@ class _ManageRoutinesTab extends ConsumerStatefulWidget {
 class _ManageRoutinesTabState extends ConsumerState<_ManageRoutinesTab> {
   final _titleController = TextEditingController();
   String _scheduledTime = '09:00';
+  bool _repeats = false;
+  final Set<int> _days = {1, 2, 3, 4, 5, 6, 7};
 
   @override
   void dispose() {
@@ -72,19 +78,42 @@ class _ManageRoutinesTabState extends ConsumerState<_ManageRoutinesTab> {
     if (title.isEmpty) return;
 
     final patientId = ref.read(activePatientIdProvider);
-    await ref.read(routineServiceProvider).addTask(
+    final service = ref.read(routineServiceProvider);
+    try {
+      if (_repeats) {
+        await service.addTemplate(
+          patientId: patientId,
+          title: title,
+          scheduledTime: _scheduledTime,
+          daysOfWeek: _days.toList(),
+        );
+        ref.invalidate(routineTemplatesProvider);
+      } else {
+        await service.addTask(
           patientId: patientId,
           title: title,
           scheduledTime: _scheduledTime,
         );
-
-    ref.invalidate(todayRoutineProvider);
-    _titleController.clear();
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Actividad añadida')),
-      );
+      }
+      ref.invalidate(todayRoutineProvider);
+      _titleController.clear();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _repeats
+                  ? 'La actividad se repetirá cada semana'
+                  : 'Actividad añadida para hoy',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$error')),
+        );
+      }
     }
   }
 
@@ -97,9 +126,20 @@ class _ManageRoutinesTabState extends ConsumerState<_ManageRoutinesTab> {
     ref.invalidate(todayRoutineProvider);
   }
 
+  Future<void> _deleteTemplate(String templateId) async {
+    final patientId = ref.read(activePatientIdProvider);
+    await ref.read(routineServiceProvider).deleteTemplate(
+          patientId: patientId,
+          templateId: templateId,
+        );
+    ref.invalidate(routineTemplatesProvider);
+    ref.invalidate(todayRoutineProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final tasksAsync = ref.watch(todayRoutineProvider);
+    final templatesAsync = ref.watch(routineTemplatesProvider);
     final theme = Theme.of(context);
 
     return ListView(
@@ -107,8 +147,8 @@ class _ManageRoutinesTabState extends ConsumerState<_ManageRoutinesTab> {
       children: [
         const InfoBanner(
           message:
-              'Añade actividades para el día de hoy. '
-              'La persona podrá marcarlas como completadas.',
+              'Puedes añadir algo solo para hoy o una actividad que se repite '
+              'los días que elijas. La de hoy se crea sola cada mañana.',
         ),
         const SizedBox(height: 20),
         Text('Nueva actividad', style: theme.textTheme.titleLarge),
@@ -133,13 +173,72 @@ class _ManageRoutinesTabState extends ConsumerState<_ManageRoutinesTab> {
             },
           ),
         ),
-        const SizedBox(height: 12),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Repetir cada semana'),
+          value: _repeats,
+          onChanged: (value) => setState(() => _repeats = value),
+        ),
+        if (_repeats) ...[
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final day in RoutineTemplate.dayLabels.entries)
+                FilterChip(
+                  label: Text(day.value),
+                  selected: _days.contains(day.key),
+                  onSelected: (selected) {
+                    setState(() {
+                      if (selected) {
+                        _days.add(day.key);
+                      } else {
+                        _days.remove(day.key);
+                      }
+                    });
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
             onPressed: _addTask,
-            child: const Text('Añadir actividad'),
+            child: Text(_repeats ? 'Guardar rutina semanal' : 'Añadir solo hoy'),
           ),
+        ),
+        const SizedBox(height: 28),
+        Text('Se repite', style: theme.textTheme.titleLarge),
+        const SizedBox(height: 12),
+        templatesAsync.when(
+          loading: () => const CircularProgressIndicator(),
+          error: (_, _) => const Text('No se pudieron cargar las rutinas.'),
+          data: (templates) {
+            if (templates.isEmpty) {
+              return const Text('Todavía no hay actividades que se repitan.');
+            }
+            return Column(
+              children: templates
+                  .map(
+                    (template) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text(template.title),
+                        subtitle: Text(
+                          '${template.scheduledTime} · ${template.daysLabel}',
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: 'Eliminar',
+                          onPressed: () => _deleteTemplate(template.id),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            );
+          },
         ),
         const SizedBox(height: 28),
         Text('Actividades de hoy', style: theme.textTheme.titleLarge),
@@ -188,7 +287,7 @@ class _ManageMedicationsTab extends ConsumerStatefulWidget {
 class _ManageMedicationsTabState extends ConsumerState<_ManageMedicationsTab> {
   final _nameController = TextEditingController();
   final _instructionsController = TextEditingController();
-  String _scheduledTime = '09:00';
+  final Set<String> _times = {'09:00'};
 
   @override
   void dispose() {
@@ -200,12 +299,13 @@ class _ManageMedicationsTabState extends ConsumerState<_ManageMedicationsTab> {
   Future<void> _addMedication() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
+    if (_times.isEmpty) return;
 
     final patientId = ref.read(activePatientIdProvider);
-    await ref.read(medicationServiceProvider).addMedication(
+    final created = await ref.read(medicationServiceProvider).addMedicationDoses(
           patientId: patientId,
           name: name,
-          scheduledTime: _scheduledTime,
+          scheduledTimes: _times.toList(),
           instructions: _instructionsController.text.trim().isEmpty
               ? null
               : _instructionsController.text.trim(),
@@ -213,12 +313,24 @@ class _ManageMedicationsTabState extends ConsumerState<_ManageMedicationsTab> {
 
     ref.invalidate(medicationsProvider);
     ref.invalidate(allMedicationsProvider);
+    ref.invalidate(scheduledRemindersProvider);
     _nameController.clear();
     _instructionsController.clear();
+    setState(() {
+      _times
+        ..clear()
+        ..add('09:00');
+    });
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Medicamento añadido')),
+        SnackBar(
+          content: Text(
+            created.length == 1
+                ? 'Medicamento añadido'
+                : 'Medicamento añadido con ${created.length} tomas',
+          ),
+        ),
       );
     }
   }
@@ -245,8 +357,8 @@ class _ManageMedicationsTabState extends ConsumerState<_ManageMedicationsTab> {
       children: [
         const InfoBanner(
           message:
-              'Configura los medicamentos y horarios. '
-              'La persona recibirá recordatorios si activa las notificaciones.',
+              'Puedes marcar varias horas para el mismo medicamento '
+              '(por ejemplo mañana y noche). Cada hora es una toma.',
         ),
         const SizedBox(height: 20),
         Text('Nuevo medicamento', style: theme.textTheme.titleLarge),
@@ -268,17 +380,29 @@ class _ManageMedicationsTabState extends ConsumerState<_ManageMedicationsTab> {
           maxLines: 2,
         ),
         const SizedBox(height: 12),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Hora del recordatorio'),
-          subtitle: Text(_scheduledTime, style: theme.textTheme.titleMedium),
-          trailing: IconButton(
-            icon: const Icon(Icons.schedule),
-            onPressed: () async {
-              final picked = await pickTime(context, initialTime: _scheduledTime);
-              if (picked != null) setState(() => _scheduledTime = picked);
-            },
-          ),
+        Text('Horas de toma', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final time in (_times.toList()..sort()))
+              InputChip(
+                label: Text(time),
+                onDeleted: () => setState(() => _times.remove(time)),
+              ),
+            ActionChip(
+              avatar: const Icon(Icons.add),
+              label: const Text('Añadir hora'),
+              onPressed: () async {
+                final picked = await pickTime(
+                  context,
+                  initialTime: _times.isEmpty ? '09:00' : _times.first,
+                );
+                if (picked != null) setState(() => _times.add(picked));
+              },
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         SizedBox(
@@ -340,6 +464,8 @@ class _ManageFamilyMemoriesTab extends ConsumerStatefulWidget {
 class _ManageFamilyMemoriesTabState extends ConsumerState<_ManageFamilyMemoriesTab> {
   final _nameController = TextEditingController();
   final _relationshipController = TextEditingController();
+  final _storyController = TextEditingController();
+  final _photoController = TextEditingController();
   String _emoji = '👤';
 
   static const _emojiOptions = ['👤', '👩', '👨', '👵', '👴', '👦', '👧', '👩‍🦳', '👨‍🦳'];
@@ -348,7 +474,42 @@ class _ManageFamilyMemoriesTabState extends ConsumerState<_ManageFamilyMemoriesT
   void dispose() {
     _nameController.dispose();
     _relationshipController.dispose();
+    _storyController.dispose();
+    _photoController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final patientId = ref.read(activePatientIdProvider);
+      final extension = picked.name.contains('.')
+          ? picked.name.split('.').last
+          : 'jpg';
+      final url = await ref.read(familyPhotoServiceProvider).storePhoto(
+            patientId: patientId,
+            bytes: bytes,
+            extension: extension,
+          );
+      setState(() => _photoController.text = url);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Foto lista para el recuerdo')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$error')),
+        );
+      }
+    }
   }
 
   Future<void> _addMemory() async {
@@ -362,18 +523,109 @@ class _ManageFamilyMemoriesTabState extends ConsumerState<_ManageFamilyMemoriesT
           displayName: name,
           relationship: relationship,
           emoji: _emoji,
+          story: _storyController.text,
+          photoUrl: _photoController.text,
         );
 
     ref.invalidate(familyMemoriesProvider);
     ref.invalidate(allFamilyMemoriesProvider);
     _nameController.clear();
     _relationshipController.clear();
+    _storyController.clear();
+    _photoController.clear();
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Recuerdo familiar añadido')),
       );
     }
+  }
+
+  Future<void> _editMemory(FamilyMemory memory) async {
+    final storyController = TextEditingController(text: memory.story ?? '');
+    final photoController = TextEditingController(text: memory.photoUrl ?? '');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(memory.displayName),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: storyController,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Frase para el álbum',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: photoController,
+                decoration: const InputDecoration(
+                  labelText: 'Enlace de la foto (opcional)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                try {
+                  final picked = await ImagePicker().pickImage(
+                    source: ImageSource.gallery,
+                    maxWidth: 1600,
+                    imageQuality: 85,
+                  );
+                  if (picked == null) return;
+                  final bytes = await picked.readAsBytes();
+                  final patientId = ref.read(activePatientIdProvider);
+                  final extension = picked.name.contains('.')
+                      ? picked.name.split('.').last
+                      : 'jpg';
+                  final url = await ref.read(familyPhotoServiceProvider).storePhoto(
+                        patientId: patientId,
+                        bytes: bytes,
+                        extension: extension,
+                      );
+                  photoController.text = url;
+                } catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('$error')),
+                    );
+                  }
+                }
+              },
+              child: const Text('Foto'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (saved == true) {
+      final story = storyController.text.trim();
+      final photo = photoController.text.trim();
+      await ref.read(familyMemoryServiceProvider).updateMemory(
+            memory.withStory(
+              story: story.isEmpty ? null : story,
+              photoUrl: photo.isEmpty ? null : photo,
+            ),
+          );
+      ref.invalidate(familyMemoriesProvider);
+      ref.invalidate(allFamilyMemoriesProvider);
+    }
+    storyController.dispose();
+    photoController.dispose();
   }
 
   Future<void> _deleteMemory(String memoryId) async {
@@ -398,8 +650,8 @@ class _ManageFamilyMemoriesTabState extends ConsumerState<_ManageFamilyMemoriesT
       children: [
         const InfoBanner(
           message:
-              'Personaliza nombres y vínculos familiares para el ejercicio '
-              'de recuerdos familiares en estimulación cognitiva.',
+              'Estos recuerdos alimentan el álbum y el ejercicio de familia. '
+              'Añade una frase corta y una foto de la galería o un enlace.',
         ),
         const SizedBox(height: 20),
         Text('Nueva persona', style: theme.textTheme.titleLarge),
@@ -418,6 +670,29 @@ class _ManageFamilyMemoriesTabState extends ConsumerState<_ManageFamilyMemoriesT
             labelText: 'Relación (ej. hija, nieto)',
             prefixIcon: Icon(Icons.people_outline),
           ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _storyController,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Frase para el álbum',
+            prefixIcon: Icon(Icons.chat_bubble_outline),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _photoController,
+          decoration: const InputDecoration(
+            labelText: 'Foto o enlace (opcional)',
+            prefixIcon: Icon(Icons.photo_outlined),
+          ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _pickPhoto,
+          icon: const Icon(Icons.photo_library_outlined),
+          label: const Text('Elegir foto del dispositivo'),
         ),
         const SizedBox(height: 12),
         Text('Icono', style: theme.textTheme.titleSmall),
@@ -460,11 +735,26 @@ class _ManageFamilyMemoriesTabState extends ConsumerState<_ManageFamilyMemoriesT
                       child: ListTile(
                         leading: Text(memory.emoji, style: const TextStyle(fontSize: 32)),
                         title: Text(memory.displayName),
-                        subtitle: Text(memory.relationship),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          tooltip: 'Eliminar',
-                          onPressed: () => _deleteMemory(memory.id),
+                        subtitle: Text(
+                          memory.story == null || memory.story!.trim().isEmpty
+                              ? memory.relationship
+                              : '${memory.relationship}\n${memory.story}',
+                        ),
+                        isThreeLine: memory.story != null && memory.story!.trim().isNotEmpty,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined),
+                              tooltip: 'Editar frase',
+                              onPressed: () => _editMemory(memory),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              tooltip: 'Eliminar',
+                              onPressed: () => _deleteMemory(memory.id),
+                            ),
+                          ],
                         ),
                       ),
                     ),

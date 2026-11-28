@@ -55,6 +55,24 @@ class CaregiverDashboardScreen extends ConsumerWidget {
               label: const Text('Ver informe semanal'),
             ),
           ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push(AppRoutes.careAlerts),
+              icon: const Icon(Icons.notifications_active_outlined),
+              label: const Text('Ver avisos de medicación y rutina'),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push(AppRoutes.adherence),
+              icon: const Icon(Icons.insights_outlined),
+              label: const Text('Historial de adherencia'),
+            ),
+          ),
           const SizedBox(height: 24),
           Text('Rutina de hoy', style: theme.textTheme.headlineMedium),
           const SizedBox(height: 12),

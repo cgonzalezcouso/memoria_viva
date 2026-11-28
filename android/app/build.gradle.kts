@@ -27,6 +27,12 @@ android {
         release {
             // Firma debug temporal; sustituir por keystore de release antes de publicar.
             signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

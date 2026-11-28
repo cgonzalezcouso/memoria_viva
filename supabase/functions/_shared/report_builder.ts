@@ -107,10 +107,20 @@ export function buildWeeklyReport(sessions: CognitiveSessionRow[]): WeeklyReport
   };
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 export function buildReportHtml(
   patientName: string,
   report: WeeklyReportData,
 ): string {
+  const safeName = escapeHtml(patientName);
   const formatDate = (d: Date) =>
     d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
 
@@ -171,7 +181,7 @@ export function buildReportHtml(
 <body style="font-family:Arial,sans-serif;color:#1a1a1a;max-width:640px;margin:0 auto;padding:24px;">
   <h1 style="color:#1B5E7A;margin:0;">Memoria Viva</h1>
   <p style="color:#555;">Informe semanal automático de estimulación cognitiva</p>
-  <p><strong>Persona:</strong> ${patientName}<br><strong>Periodo:</strong> ${periodLabel}</p>
+  <p><strong>Persona:</strong> ${safeName}<br><strong>Periodo:</strong> ${periodLabel}</p>
 
   <table style="width:100%;margin:20px 0;border-collapse:collapse;">
     <tr>
