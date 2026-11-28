@@ -11,17 +11,20 @@ El MCP de esta cuenta no administra el proyecto `memoria_viva` (`lstevooxegofrvl
    - Longitud mínima ≥ 8 (alineada con el registro de la app).
    - Activa **Leaked password protection** (Have I Been Pwned) si el plan lo incluye.
 3. **URL Configuration**
-   - Site URL y Redirect URLs con el esquema de la app / deep link de confirmación cuando lo configures.
+   - Redirect URLs: `io.supabase.memoriaviva://login-callback/`
+   - Detalle: [`auth-deep-link.md`](auth-deep-link.md)
 4. Tras activarlo, prueba:
    - registro → pantalla “Confirma tu correo”,
    - reenvío,
-   - login sin confirmar → mensaje + reenvío,
-   - login tras confirmar → acceso normal.
+   - abrir el enlace del correo en el móvil → abre la app,
+   - login sin confirmar → mensaje + reenvío.
 
 ## Storage
 
-- Migración `20260530320000_private_family_memories.sql`: bucket `family-memories` **privado** + SELECT solo con `can_manage_patient`.
-- Aplicar con SQL Editor o `supabase db push` / migraciones del CLI.
+- Migración `20260530320000_private_family_memories.sql` (copia lista para pegar: `tooling/apply_private_storage.sql`).
+- SQL Editor: https://supabase.com/dashboard/project/lstevooxegofrvlurosn/sql/new
+- Efecto: bucket `family-memories` **privado** + SELECT solo con `can_manage_patient`.
+- El CLI/MCP de esta cuenta puede devolver 403; en ese caso hay que ejecutar el SQL a mano con un usuario owner del proyecto.
 
 ## Edge Functions / secretos
 

@@ -68,3 +68,5 @@ Exportar las notas desde la pantalla de usabilidad y guardarlas fuera del dispos
 ## Criterio para iterar
 
 Priorizar en la siguiente sprint cualquier **S1** y los **S2** repetidos en ≥2 participantes del mismo perfil.
+
+Tras corregir esos hallazgos, continuar con la **[Ronda 2](usability-round-2.md)** (verificación de deep link, modo simple, medicación y vinculación).

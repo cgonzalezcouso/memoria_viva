@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../config/auth_deep_link.dart';
 import '../../config/supabase_config.dart';
 import '../models/user_profile.dart';
 import '../models/user_role.dart';
@@ -100,6 +101,7 @@ class AuthService {
     final response = await client.auth.signUp(
       email: trimmedEmail,
       password: password,
+      emailRedirectTo: AuthDeepLink.redirectTo,
       data: {
         'full_name': fullName.trim(),
         'role': role.value,
@@ -155,6 +157,7 @@ class AuthService {
       await client.auth.resend(
         type: OtpType.signup,
         email: trimmed,
+        emailRedirectTo: AuthDeepLink.redirectTo,
       );
     } on AuthException catch (error) {
       throw AuthFailure(error.message);

@@ -23,23 +23,31 @@ Future<void> showHelpActionSheet(
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF8B3A3A),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+              SizedBox(
+                height: 56,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF8B3A3A),
+                    foregroundColor: Colors.white,
+                    textStyle: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onPressed: () async {
+                    Navigator.pop(context);
+                    final ok = await launchPhoneCall(contact.phone);
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('No se pudo llamar a ${contact.phone}'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.phone_in_talk, size: 28),
+                  label: const Text('Llamar ahora'),
                 ),
-                onPressed: () async {
-                  Navigator.pop(context);
-                  final ok = await launchPhoneCall(contact.phone);
-                  if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('No se pudo llamar a ${contact.phone}')),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.phone_in_talk),
-                label: const Text('Llamar'),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(

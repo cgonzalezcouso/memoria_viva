@@ -35,7 +35,8 @@ El producto prioriza lectura clara, controles grandes y preferencias de accesibi
 | **Seguridad** | RLS en PostgreSQL, códigos de vínculo de un solo uso, PIN/biometría, Edge Functions fail-closed |
 | **Datos familiares** | Álbum en Storage privado con URLs firmadas; chat y cuidados acotados por vínculo |
 | **Calidad** | Reglas de dominio en servicios Dart testeables (sesión, dificultad, avisos, adherencia, rutas de foto) |
-| **Release** | Firma Android con keystore externo al repo; ProGuard/R8 y reglas de backup endurecidas |
+| **Release / CI** | Keystore externo + workflow de AAB para Play App Signing |
+| **Auth móvil** | Confirmación de email con deep link PKCE hacia la app |
 
 ---
 
@@ -96,7 +97,8 @@ El producto prioriza lectura clara, controles grandes y preferencias de accesibi
 - UI orientada a botones grandes y jerarquía visual clara.
 
 ### Investigación de usabilidad
-- Protocolo para sesiones con usuarios reales: [`docs/usability-protocol.md`](docs/usability-protocol.md).
+- Protocolo ronda 1: [`docs/usability-protocol.md`](docs/usability-protocol.md).
+- Correcciones S1/S2 y verificación: [`docs/usability-round-2.md`](docs/usability-round-2.md).
 - Pantalla **Notas de usabilidad** (Perfil) para registrar tarea, resultado, severidad S1–S3 y exportar observaciones.
 
 ---
@@ -117,6 +119,8 @@ El producto prioriza lectura clara, controles grandes y preferencias de accesibi
 | **Edge Functions** | Cron fail-closed con secreto; CORS restringido; escape HTML en emails |
 | **Higiene de dispositivo** | Backup Android restringido; minify/shrink en release |
 | **Firma de release** | Keystore fuera del repositorio (`tooling/create_release_keystore.ps1`) |
+| **Deep link Auth** | `io.supabase.memoriaviva://login-callback/` (PKCE); el correo abre la app |
+| **CI Play App Signing** | Workflow que genera el AAB con la upload key (`.github/workflows/android-release.yml`) |
 | **Portapapeles** | El código de vinculación se borra a los 60 segundos |
 
 Checklist operativo de Auth/Storage/Advisors: [`docs/supabase-hardening-checklist.md`](docs/supabase-hardening-checklist.md).
@@ -205,8 +209,9 @@ supabase/
   functions/        # send-weekly-report, cron-weekly-reports
 android/ ios/ web/  # Nativos (widget Android + firma release)
 test/               # Dominio: sesión, dificultad, avisos, fotos, adherencia
-docs/               # Capturas, protocolo de usabilidad, checklist Supabase
-tooling/            # Generación del keystore de release
+docs/               # Capturas, usabilidad R1/R2, deep link, Play Signing, checklist
+.github/workflows/  # Android release AAB (upload key)
+tooling/            # Keystore + SQL de Storage privado
 ```
 
 ---
@@ -241,11 +246,14 @@ powershell -ExecutionPolicy Bypass -File tooling/create_release_keystore.ps1
 
 **Portfolio en desarrollo activo.** Documenta capacidades implementadas en código. No es una solución clínica certificada ni una app publicada en stores.
 
-**Cerrado en código reciente:** firma Android preparada para release, flujo de confirmación de email, protocolo y pantalla de usabilidad, álbum privado con URLs firmadas y checklist de endurecimiento Supabase.
+**Cerrado en código reciente:** firma Android + CI de AAB (Play App Signing), deep link de confirmación de email, álbum privado con URLs firmadas, correcciones S1/S2 de usabilidad y protocolo de **ronda 2**.
 
-**Pendiente operativo en el proyecto remoto:** activar Confirm email (+ protección de contraseñas filtradas según plan) y aplicar la migración de Storage privado en el SQL Editor si aún no está en producción.
+**Pendiente operativo (requiere tu sesión en el dashboard):**
 
-**Siguientes mejoras posibles:** deep link de confirmación hacia la app, Play App Signing en CI y nuevas rondas de usabilidad tras corregir hallazgos S1/S2.
+1. Pegar y ejecutar `tooling/apply_private_storage.sql` en el [SQL Editor](https://supabase.com/dashboard/project/lstevooxegofrvlurosn/sql/new).
+2. Auth → Confirm email + Redirect URL `io.supabase.memoriaviva://login-callback/`.
+3. Secretos de GitHub Actions del keystore (ver `docs/play-app-signing.md`).
+4. Sesiones de usabilidad ronda 2 (`docs/usability-round-2.md`).
 
 ---
 

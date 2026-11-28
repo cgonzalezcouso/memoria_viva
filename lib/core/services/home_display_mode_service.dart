@@ -6,6 +6,7 @@ class HomeDisplayModeService {
 
   static const _key = 'home_display_mode';
   static const _legacyPersonOnlyKey = 'person_only_home_mode';
+  static const _simplifiedPromptKey = 'home_simplified_prompt_seen';
 
   final LocalCareStorage _storage;
 
@@ -25,4 +26,10 @@ class HomeDisplayModeService {
       mode == HomeDisplayMode.personOnly,
     );
   }
+
+  Future<bool> hasSeenSimplifiedPrompt() =>
+      _storage.loadFlag(_simplifiedPromptKey);
+
+  Future<void> markSimplifiedPromptSeen() =>
+      _storage.saveFlag(_simplifiedPromptKey, true);
 }

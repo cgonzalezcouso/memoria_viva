@@ -55,21 +55,24 @@ class HomeScreen extends ConsumerWidget {
             tooltip: 'Modo de Hoy',
             onPressed: () => showHomeDisplayModeSheet(context, ref),
           ),
-          IconButton(
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            tooltip: 'Exportar el día',
-            onPressed: () => _exportDay(context, ref),
-          ),
-          IconButton(
-            icon: const Icon(Icons.ios_share_outlined),
-            tooltip: 'Copia de seguridad',
-            onPressed: () => exportAccountBackup(context, ref),
-          ),
-          IconButton(
-            icon: const Icon(Icons.accessibility_new),
-            tooltip: 'Accesibilidad',
-            onPressed: () => context.push(AppRoutes.accessibility),
-          ),
+          // En modos compactos ocultamos acciones secundarias (S1: demasiados iconos).
+          if (!compact) ...[
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              tooltip: 'Exportar el día',
+              onPressed: () => _exportDay(context, ref),
+            ),
+            IconButton(
+              icon: const Icon(Icons.ios_share_outlined),
+              tooltip: 'Copia de seguridad',
+              onPressed: () => exportAccountBackup(context, ref),
+            ),
+            IconButton(
+              icon: const Icon(Icons.accessibility_new),
+              tooltip: 'Accesibilidad',
+              onPressed: () => context.push(AppRoutes.accessibility),
+            ),
+          ],
           IconButton(
             icon: const Icon(Icons.person_outline),
             tooltip: 'Mi perfil',
@@ -81,6 +84,7 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (!isCaregiver) const _SimplifiedModePrompt(),
             GestureDetector(
               onLongPress: () => showHomeDisplayModeSheet(context, ref),
               child: SectionHeader(
@@ -229,6 +233,70 @@ Future<void> _exportDay(BuildContext context, WidgetRef ref) async {
       );
     }
   }
+}
+
+class _SimplifiedModePrompt extends ConsumerStatefulWidget {
+  const _SimplifiedModePrompt();
+
+  @override
+  ConsumerState<_SimplifiedModePrompt> createState() =>
+      _SimplifiedModePromptState();
+}
+
+class _SimplifiedModePromptState extends ConsumerState<_SimplifiedModePrompt> {
+  var _checked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_checked) return;
+    _checked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePrompt());
+  }
+
+  Future<void> _maybePrompt() async {
+    if (!mounted) return;
+    final mode = ref.read(homeDisplayModeProvider);
+    if (mode != HomeDisplayMode.normal) return;
+
+    final service = ref.read(homeDisplayModeServiceProvider);
+    if (await service.hasSeenSimplifiedPrompt()) return;
+    if (!mounted) return;
+
+    final useSimple = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('¿Pantalla más simple?'),
+          content: const Text(
+            'Puedes ver solo ayuda, medicación, rutina y la sesión de hoy. '
+            'Así hay menos botones y es más fácil de usar.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Dejar como está'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Usar modo simple'),
+            ),
+          ],
+        );
+      },
+    );
+
+    await service.markSimplifiedPromptSeen();
+    if (!mounted) return;
+    if (useSimple == true) {
+      await ref
+          .read(homeDisplayModeProvider.notifier)
+          .setMode(HomeDisplayMode.personOnly);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class _HelpButton extends ConsumerWidget {

@@ -138,9 +138,14 @@ class _LinkPatientScreenState extends ConsumerState<LinkPatientScreen> {
                   TextFormField(
                     controller: _patientIdController,
                     textCapitalization: TextCapitalization.characters,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      letterSpacing: 4,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
                     decoration: const InputDecoration(
                       labelText: 'Código de vinculación',
-                      prefixIcon: Icon(Icons.qr_code_2_outlined),
                       helperText: '8 caracteres (ejemplo: AB3K7M2P)',
                     ),
                     validator: (value) {
@@ -157,6 +162,7 @@ class _LinkPatientScreenState extends ConsumerState<LinkPatientScreen> {
                   const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
+                    height: 56,
                     child: ElevatedButton(
                       onPressed: _isLinking ? null : _submit,
                       child: _isLinking
@@ -165,7 +171,7 @@ class _LinkPatientScreenState extends ConsumerState<LinkPatientScreen> {
                               width: 24,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Vincular'),
+                          : const Text('Vincular ahora'),
                     ),
                   ),
                 ],

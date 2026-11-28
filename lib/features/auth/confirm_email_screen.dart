@@ -74,6 +74,7 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
               title: 'Revisa tu bandeja',
               description:
                   'Te hemos enviado un enlace para activar la cuenta. '
+                  'Ábrelo en este móvil: la app se abrirá sola. '
                   'Sin confirmar el correo no podrás iniciar sesión.',
             ),
             if (email != null && email.isNotEmpty) ...[
@@ -86,7 +87,8 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
             ],
             const SizedBox(height: 12),
             Text(
-              'Si no lo ves, mira también spam o correo no deseado.',
+              'Si no lo ves, mira también spam o correo no deseado. '
+              'Si el enlace abre el navegador, elige Abrir con Memoria Viva.',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 28),

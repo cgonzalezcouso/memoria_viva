@@ -39,9 +39,13 @@ class MedicationTakeButton extends ConsumerWidget {
 
     return SizedBox(
       width: double.infinity,
+      height: 56,
       child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+        ),
         onPressed: () => _markTaken(context, ref),
-        icon: const Icon(Icons.check),
+        icon: const Icon(Icons.check, size: 28),
         label: const Text('Ya la tomé'),
       ),
     );

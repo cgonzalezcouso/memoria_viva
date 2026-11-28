@@ -72,6 +72,19 @@
 		<string>Memoria Viva usa Face ID para desbloquear la aplicación de forma segura.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Memoria Viva usa la galería para añadir fotos al álbum de recuerdos familiares.</string>
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLName</key>
+				<string>io.supabase.memoriaviva</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>io.supabase.memoriaviva</string>
+				</array>
+			</dict>
+		</array>
 		<key>LSApplicationQueriesSchemes</key>
 		<array>
 			<string>tel</string>
