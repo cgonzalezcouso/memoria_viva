@@ -53,7 +53,8 @@ jobs:
             exit 1
           fi
           mkdir -p android/keystore
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keystore/memoria_viva-release.jks
+          # Acepta .p12 (recomendado) o .jks antiguo según el secreto.
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keystore/memoria_viva-release.p12
 
       - name: Write key.properties
         env:
@@ -65,7 +66,7 @@ jobs:
             "storePassword=$ANDROID_KEYSTORE_PASSWORD" \
             "keyPassword=$ANDROID_KEY_PASSWORD" \
             "keyAlias=$ANDROID_KEY_ALIAS" \
-            "storeFile=../keystore/memoria_viva-release.jks" \
+            "storeFile=../keystore/memoria_viva-release.p12" \
             > android/key.properties
 
       - name: Build App Bundle
@@ -82,4 +83,4 @@ jobs:
       - name: Scrub keystore from runner
         if: always()
         run: |
-          rm -f android/keystore/memoria_viva-release.jks android/key.properties
+          rm -f android/keystore/memoria_viva-release.p12 android/keystore/memoria_viva-release.jks android/key.properties

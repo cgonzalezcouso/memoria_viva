@@ -15,8 +15,10 @@ Google Play App Signing usa **dos claves**:
 powershell -ExecutionPolicy Bypass -File tooling/create_release_keystore.ps1
 ```
 
+Genera `android/keystore/memoria_viva-release.p12` (PKCS12) y `android/key.properties` **sin BOM**.
+
 4. En la primera subida, Play te pedirá el certificado de la upload key (o exporta el `.pem` con `keytool -export`).
-5. Guarda el `.jks` y las contraseñas en un gestor de secretos; **nunca en Git**.
+5. Guarda el `.p12` y las contraseñas en un gestor de secretos; **nunca en Git**.
 
 ## Secretos de GitHub Actions
 
@@ -32,7 +34,7 @@ En el repo → **Settings → Secrets and variables → Actions**:
 En Windows, para generar el base64:
 
 ```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes('android\keystore\memoria_viva-release.jks')) | Set-Clipboard
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('android\keystore\memoria_viva-release.p12')) | Set-Clipboard
 ```
 
 ## Workflow

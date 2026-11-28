@@ -1,11 +1,11 @@
-﻿# Genera el keystore de release de Memoria Viva y el archivo key.properties.
+﻿# Genera el keystore de release (PKCS12) y android/key.properties sin BOM.
 # Uso (desde la raíz del repo):
 #   powershell -ExecutionPolicy Bypass -File tooling/create_release_keystore.ps1
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $keystoreDir = Join-Path $root 'android\keystore'
-$keystorePath = Join-Path $keystoreDir 'memoria_viva-release.jks'
+$keystorePath = Join-Path $keystoreDir 'memoria_viva-release.p12'
 $keyPropertiesPath = Join-Path $root 'android\key.properties'
 $alias = 'memoria_viva'
 
@@ -43,10 +43,10 @@ if ($storePlain.Length -lt 8) {
     Write-Error 'El password del keystore debe tener al menos 8 caracteres.'
 }
 
-Write-Host 'Generando keystore (válido 25 años)...'
+Write-Host 'Generando keystore PKCS12 (válido 25 años)...'
 & keytool -genkeypair `
     -v `
-    -storetype JKS `
+    -storetype PKCS12 `
     -keystore $keystorePath `
     -alias $alias `
     -keyalg RSA `
@@ -56,16 +56,18 @@ Write-Host 'Generando keystore (válido 25 años)...'
     -keypass $keyPlain `
     -dname 'CN=Memoria Viva, OU=Mobile, O=Cristian Gonzalez Couso, L=Spain, C=ES'
 
-$relativeStore = '../keystore/memoria_viva-release.jks'
-@"
-storePassword=$storePlain
-keyPassword=$keyPlain
-keyAlias=$alias
-storeFile=$relativeStore
-"@ | Set-Content -Path $keyPropertiesPath -Encoding UTF8
+$relativeStore = '../keystore/memoria_viva-release.p12'
+$lines = @(
+    "storePassword=$storePlain"
+    "keyPassword=$keyPlain"
+    "keyAlias=$alias"
+    "storeFile=$relativeStore"
+)
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false
+[System.IO.File]::WriteAllLines($keyPropertiesPath, $lines, $utf8NoBom)
 
 Write-Host ''
 Write-Host "Keystore: $keystorePath"
 Write-Host "Config:   $keyPropertiesPath"
-Write-Host 'Guarda una copia del .jks y de las contraseñas fuera del repo (gestor de secretos).'
+Write-Host 'Guarda una copia del .p12 y de las contraseñas fuera del repo (gestor de secretos).'
 Write-Host 'Nunca subas android/keystore/ ni android/key.properties a Git.'

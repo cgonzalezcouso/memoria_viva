@@ -1,7 +1,8 @@
 # Copia este archivo como key.properties (no se sube a Git) y rellena los valores.
 # Genera el keystore con: powershell -File tooling/create_release_keystore.ps1
+# Guárdalo en UTF-8 sin BOM (evita el error null cannot be cast to String).
 
 storePassword=CAMBIAR_STORE_PASSWORD
 keyPassword=CAMBIAR_KEY_PASSWORD
 keyAlias=memoria_viva
-storeFile=../keystore/memoria_viva-release.jks
+storeFile=../keystore/memoria_viva-release.p12

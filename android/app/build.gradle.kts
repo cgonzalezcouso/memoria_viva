@@ -11,7 +11,20 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
 val hasReleaseKeystore = keystorePropertiesFile.exists()
 if (hasReleaseKeystore) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+    // InputStreamReader evita problemas de BOM UTF-8 de PowerShell.
+    keystorePropertiesFile.reader(Charsets.UTF_8).use { reader ->
+        keystoreProperties.load(reader)
+    }
+}
+
+fun prop(name: String): String {
+    val value = keystoreProperties.getProperty(name)?.trim()
+        ?: keystoreProperties[name]?.toString()?.trim()
+    require(!value.isNullOrEmpty()) {
+        "Falta '$name' en android/key.properties (o está vacío / con BOM). " +
+            "Regenera el archivo con tooling/create_release_keystore.ps1"
+    }
+    return value
 }
 
 android {
@@ -36,10 +49,10 @@ android {
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = prop("keyAlias")
+                keyPassword = prop("keyPassword")
+                storeFile = file(prop("storeFile"))
+                storePassword = prop("storePassword")
             }
         }
     }
