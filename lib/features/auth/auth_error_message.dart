@@ -6,16 +6,21 @@ String authErrorMessage(Object? error) {
 
   if (text.contains('host lookup') ||
       text.contains('socketexception') ||
+      text.contains('socketfailed') ||
       text.contains('authretryablefetchexception') ||
+      text.contains('clientexception') ||
       text.contains('failed host lookup') ||
       text.contains('no address associated') ||
+      text.contains('errno = 7') ||
       text.contains('network is unreachable') ||
       text.contains('connection refused') ||
       text.contains('connection timed out') ||
       (text.contains('refresh_token') && text.contains('clientexception'))) {
-    return 'No se puede conectar con el servidor. '
-        'Comprueba Wi‑Fi o datos móviles, desactiva la VPN si la usas '
-        'e inténtalo de nuevo.';
+    return 'No hay conexión con el servidor (DNS/red). '
+        'Prueba: desactivar Wi‑Fi y usar solo datos; '
+        'Ajustes → DNS privado → Desactivado; '
+        'Apps → Memoria Viva → Datos móviles → Sin restricciones. '
+        'Luego cierra la app y vuelve a entrar.';
   }
 
   if (text.contains('invalid login credentials') ||
